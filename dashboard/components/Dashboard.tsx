@@ -13,6 +13,8 @@ import ConfigForm, { type SaveResult } from "./ConfigForm";
 import EventLog from "./EventLog";
 import OfflineBanner from "./OfflineBanner";
 import Toasts from "./Toasts";
+import DeviceTabs, { type DeviceId } from "./DeviceTabs";
+import WiringCard from "./WiringCard";
 
 type AuthState = "checking" | "login" | "ready";
 
@@ -80,6 +82,7 @@ export default function Dashboard() {
   const [sendingMode, setSendingMode] = useState<ModeValue | null>(null);
   const [optimisticMode, setOptimisticMode] = useState<ModeValue | null>(null);
   const [sendingWifi, setSendingWifi] = useState<0 | 10 | null>(null);
+  const [activeDevice, setActiveDevice] = useState<DeviceId>("ninja");
   const [now, setNow] = useState<number>(() => Date.now());
   const toastTimers = useRef<Map<string, number>>(new Map());
 
@@ -123,6 +126,25 @@ export default function Dashboard() {
       timers.forEach((timer) => window.clearTimeout(timer));
       timers.clear();
     };
+  }, []);
+
+  // Pulihkan pilihan perangkat setelah mount agar tidak terjadi hydration mismatch.
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem("vega.device");
+      if (stored === "ninja" || stored === "vixion") setActiveDevice(stored);
+    } catch {
+      // Abaikan storage yang tidak tersedia (mode privat, dsb.).
+    }
+  }, []);
+
+  const chooseDevice = useCallback((next: DeviceId) => {
+    setActiveDevice(next);
+    try {
+      window.localStorage.setItem("vega.device", next);
+    } catch {
+      // Tidak fatal kalau storage diblokir.
+    }
   }, []);
 
   // Pulihkan sesi saat halaman dimuat.
@@ -333,32 +355,59 @@ export default function Dashboard() {
           now={now}
         />
 
-        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[1.1fr_0.9fr]">
-          <div className="space-y-3">
-            <WifiCard
-              state={device.state}
-              disabled={!canControl}
-              pending={sendingWifi}
-              onWifi={handleWifi}
-            />
-            <LivePanel
-              state={device.state}
-              mode={mode}
-              pendingMode={sendingMode}
-              disabled={!canControl}
-              onMode={handleMode}
-            />
-            <ConfigForm
-              config={device.config}
-              disabled={!canControl}
-              onSave={handleSaveConfig}
-            />
-          </div>
+        <DeviceTabs device={activeDevice} onChange={chooseDevice} />
 
-          <div className="lg:sticky lg:top-4 lg:self-start">
-            <EventLog events={events} onClear={() => setEvents([])} />
-          </div>
-        </div>
+        {activeDevice === "vixion" ? (
+          <section className="card mt-3 p-4 sm:p-5" aria-labelledby="vixion-title">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="vixion-title" className="text-sm font-semibold tracking-tight">
+                  Vixion
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-mute">
+                  Dashboard Vixion belum dikonfigurasi. Detail wiring dan topik
+                  menyusul.
+                </p>
+              </div>
+              <span className="shrink-0 rounded-md border border-line bg-panel2 px-2 py-1 text-[10px] font-medium text-mute">
+                menunggu detail
+              </span>
+            </div>
+          </section>
+        ) : (
+          <>
+            <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[1.1fr_0.9fr]">
+              <div className="space-y-3">
+                <WifiCard
+                  state={device.state}
+                  disabled={!canControl}
+                  pending={sendingWifi}
+                  onWifi={handleWifi}
+                />
+                <LivePanel
+                  state={device.state}
+                  mode={mode}
+                  pendingMode={sendingMode}
+                  disabled={!canControl}
+                  onMode={handleMode}
+                />
+                <ConfigForm
+                  config={device.config}
+                  disabled={!canControl}
+                  onSave={handleSaveConfig}
+                />
+              </div>
+
+              <div className="lg:sticky lg:top-4 lg:self-start">
+                <EventLog events={events} onClear={() => setEvents([])} />
+              </div>
+            </div>
+
+            <div className="mt-3">
+              <WiringCard />
+            </div>
+          </>
+        )}
       </div>
 
       <Toasts toasts={toasts} onDismiss={dismissToast} />

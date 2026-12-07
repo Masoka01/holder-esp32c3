@@ -84,6 +84,9 @@ yang belum mengirim field ini tetap didukung; kartu WiFi menampilkan
 ## Perilaku UI
 
 - Login kata sandi dengan status error tanpa membocorkan detail server.
+- Tab perangkat di bawah header: **Saklar Ninja** (dashboard penuh) dan
+  **Vixion** (masih placeholder "menunggu detail"). Pilihan disimpan di
+  `localStorage` (`vega.device`) dan dipulihkan tanpa hydration mismatch.
 - Header: status broker vs perangkat, terakhir terlihat, uptime, bar RSSI, mode lampu.
 - Kartu WiFi: hitung mundur `mm:ss` dari `state.wifiS`, tombol +10 menit dan
   Matikan (dinonaktifkan saat broker/perangkat offline).
@@ -92,6 +95,9 @@ yang belum mengirim field ini tetap didukung; kartu WiFi menampilkan
 - Form konfigurasi dengan validasi rentang yang sama seperti firmware, ack, dan
   tombol kembalikan bawaan.
 - Log 20 peristiwa terakhir (koneksi, perintah, ack/error) dengan tombol bersihkan.
+- Kartu wiring di bawah log (tab Ninja): peta pin final dari
+  `firmware/saklar_motor/src/Pins.h` — input Fuel/High/Beam (GPIO0/1/3, aktif
+  LOW) dan output relay Kota/Dekat/Jauh/Jok/Starter (GPIO4/5/6/7/10, aktif HIGH).
 - Banner membedakan **broker terputus** dari **perangkat offline**; kontrol
   dinonaktifkan namun tata letak tetap stabil.
 - Target sentuh ≥44 px, fokus terlihat, `prefers-reduced-motion` dihormati.

@@ -276,7 +276,7 @@ void publishStateIfNeeded() {
 //  Handler MQTT
 // ============================================================
 void handleConfigSet(const uint8_t *payload, unsigned int length) {
-  char rid[25];
+  char rid[40];
   char error[64];
 
   Settings next = S;

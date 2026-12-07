@@ -5,6 +5,7 @@ import { publishConfig, publishMode, type WriteAuth } from "@/lib/mqtt-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 15;
 
 function badRequest(error: string) {
   return NextResponse.json({ ok: false, error }, { status: 400 });
@@ -92,6 +93,14 @@ export async function POST(request: NextRequest) {
       if (recognized === 0) return badRequest("Tidak ada field config yang dikenal");
 
       const result = await publishConfig(patch, auth);
+      if (!result.ack) {
+        return NextResponse.json({
+          ok: true,
+          rid: result.rid,
+          ack: null,
+          warning: "Terkirim, tetapi perangkat belum mengonfirmasi (mungkin offline).",
+        });
+      }
       if (!result.ack.ok) {
         return NextResponse.json(
           {

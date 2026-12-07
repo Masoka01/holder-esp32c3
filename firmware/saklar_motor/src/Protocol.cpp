@@ -37,7 +37,7 @@ void copyRid(JsonObjectConst root, char *rid, size_t ridSize) {
   rid[0] = '\0';
   const char *value = root["rid"].as<const char *>();
   if (value != nullptr) {
-    snprintf(rid, ridSize, "%.24s", value);
+    snprintf(rid, ridSize, "%.*s", (int)(ridSize - 1), value);
   }
 }
 

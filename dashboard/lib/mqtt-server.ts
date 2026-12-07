@@ -126,7 +126,10 @@ function waitForAck(
       }
       if (!data || typeof data !== "object") return;
       const ack = data as Record<string, unknown>;
-      if (ack.rid !== rid) return;
+      // Firmware lama memotong rid (24 char); terima prefix yang cukup panjang.
+      const ackRid = typeof ack.rid === "string" ? ack.rid : "";
+      const ridMatches = ackRid === rid || (ackRid.length >= 16 && rid.startsWith(ackRid));
+      if (!ridMatches) return;
 
       cleanup();
       resolve({
@@ -146,10 +149,16 @@ function waitForAck(
 
 export interface PublishConfigResult {
   rid: string;
-  ack: AckResult;
+  /** null = perintah terkirim tapi perangkat tidak mengonfirmasi dalam batas waktu. */
+  ack: AckResult | null;
 }
 
-/** Kirim config/set parsial + rid, tunggu ack perangkat (≤3 detik). */
+/**
+ * Kirim config/set parsial + rid, tunggu ack perangkat.
+ * ESP32 bisa lambat meng-ack (TLS + loop tombol), jadi beri 6 detik.
+ * Kalau tetap tidak ada ack, jangan dianggap gagal: perintah sudah dikirim
+ * (perangkat mungkin offline / ack hilang), hasilkan ack=null.
+ */
 export async function publishConfig(
   patch: Record<string, unknown>,
   auth: WriteAuth,
@@ -162,7 +171,7 @@ export async function publishConfig(
     const rid = randomUUID();
     const payload = JSON.stringify({ v: 1, ...patch, rid });
     // Pasang listener ack sebelum publish agar tidak ada balapan.
-    const ackPromise = waitForAck(client, topics.ack, rid, 3000);
+    const ackPromise = waitForAck(client, topics.ack, rid, 6000);
     try {
       await publish(client, topics.configSet, payload);
       const ack = await ackPromise;
@@ -170,6 +179,9 @@ export async function publishConfig(
     } catch (error) {
       // Cegah unhandled rejection bila publish gagal lebih dulu.
       ackPromise.catch(() => {});
+      if (error instanceof Error && error.message === "Tidak ada ack dari perangkat") {
+        return { rid, ack: null };
+      }
       throw error;
     }
   } finally {

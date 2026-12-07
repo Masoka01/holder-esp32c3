@@ -19,11 +19,12 @@ interface CmdResponse {
   ok?: boolean;
   rid?: string | null;
   ack?: unknown;
+  warning?: string;
   error?: string;
 }
 
 type CmdResult =
-  | { ok: true; rid: string | null; ack: unknown }
+  | { ok: true; rid: string | null; ack: unknown; warning?: string }
   | { ok: false; error: string };
 
 const STALE_AFTER_MS = 120_000;
@@ -59,7 +60,12 @@ async function postCmd(payload: unknown): Promise<CmdResult> {
         error: data?.error ?? `Permintaan gagal (${response.status}).`,
       };
     }
-    return { ok: true, rid: data.rid ?? null, ack: data.ack ?? null };
+    return {
+      ok: true,
+      rid: data.rid ?? null,
+      ack: data.ack ?? null,
+      warning: data.warning,
+    };
   } catch {
     return { ok: false, error: "Tidak dapat menghubungi server." };
   }
@@ -246,6 +252,11 @@ export default function Dashboard() {
       const result = await postCmd({ type: "config", config });
       if (result.ok) {
         const rid = result.rid?.slice(0, 8) ?? "—";
+        if (result.ack === null) {
+          addEvent("warn", `Konfigurasi terkirim, belum dikonfirmasi · rid ${rid}`);
+          pushToast("warn", "Terkirim. Perangkat belum mengonfirmasi.");
+          return { ok: true, message: `Terkirim (rid ${rid}); perangkat belum mengonfirmasi.` };
+        }
         addEvent("ok", `Konfigurasi disimpan · ack rid ${rid}`);
         pushToast("ok", "Konfigurasi diterima perangkat.");
         return { ok: true, message: `Ack diterima dari perangkat (rid ${rid}).` };

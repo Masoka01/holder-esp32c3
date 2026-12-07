@@ -5,7 +5,7 @@ import type { DeviceState } from "@/lib/device";
 import { cn } from "@/lib/format";
 import { BulbIcon, DoorIcon, HighBeamIcon, StarterIcon } from "./icons";
 
-export type LampCmd = "kota" | "dekat" | "jauh";
+export type LampCmd = "kota" | "dekat" | "jauh" | "pass";
 
 interface VixionPanelProps {
   state: DeviceState | null;
@@ -30,6 +30,8 @@ function StateChip({ label, active }: { label: string; active: boolean }) {
   );
 }
 
+type SwitchCmd = "kota" | "dekat" | "jauh";
+
 export default function VixionPanel({
   state,
   disabled,
@@ -37,14 +39,19 @@ export default function VixionPanel({
 }: VixionPanelProps) {
   const [optKota, setOptKota] = useState<boolean | null>(null);
   const [optDekat, setOptDekat] = useState<boolean | null>(null);
-  const [busy, setBusy] = useState<LampCmd | null>(null);
+  const [optJauh, setOptJauh] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState<SwitchCmd | null>(null);
   const [held, setHeld] = useState(false);
   const pressRef = useRef<Promise<boolean> | null>(null);
   const optTimer = useRef<number | null>(null);
 
-  const kotaOn = optKota ?? state?.out.kota === 1;
-  const dekatOn = optDekat ?? state?.out.dekat === 1;
-  const jauhOn = state?.out.jauh === 1;
+  const swKota = state?.sw?.kota ?? state?.out.kota ?? 0;
+  const swDekat = state?.sw?.dekat ?? state?.out.dekat ?? 0;
+  const swJauh = state?.sw?.jauh ?? state?.out.jauh ?? 0;
+
+  const kotaOn = optKota ?? swKota === 1;
+  const dekatOn = optDekat ?? swDekat === 1;
+  const jauhOn = optJauh ?? swJauh === 1;
   const jokOn = state?.out.jok === 1;
   const starterOn = state?.out.starter === 1;
 
@@ -52,7 +59,8 @@ export default function VixionPanel({
   useEffect(() => {
     setOptKota(null);
     setOptDekat(null);
-  }, [state?.out.kota, state?.out.dekat]);
+    setOptJauh(null);
+  }, [state?.sw?.kota, state?.sw?.dekat, state?.sw?.jauh]);
 
   useEffect(() => {
     return () => {
@@ -60,36 +68,44 @@ export default function VixionPanel({
     };
   }, []);
 
-  const toggle = async (cmd: "kota" | "dekat") => {
+  const clearOptimistic = () => {
+    setOptKota(null);
+    setOptDekat(null);
+    setOptJauh(null);
+  };
+
+  const armTimeout = () => {
+    if (optTimer.current !== null) window.clearTimeout(optTimer.current);
+    // Nilai optimistis kedaluwarsa kalau perangkat tidak mengirim state baru.
+    optTimer.current = window.setTimeout(clearOptimistic, 4000);
+  };
+
+  const toggle = async (cmd: SwitchCmd) => {
     if (disabled || busy) return;
-    const next = cmd === "kota" ? !kotaOn : !dekatOn;
+    const next =
+      cmd === "kota" ? !kotaOn : cmd === "dekat" ? !dekatOn : !jauhOn;
+
     if (cmd === "kota") {
       setOptKota(next);
       if (!next) setOptDekat(false);
-    } else {
+    } else if (cmd === "dekat") {
       setOptDekat(next);
       if (next) setOptKota(true);
+    } else {
+      setOptJauh(next);
     }
-    if (optTimer.current !== null) window.clearTimeout(optTimer.current);
-    // Nilai optimistis kedaluwarsa kalau perangkat tidak mengirim state baru.
-    optTimer.current = window.setTimeout(() => {
-      setOptKota(null);
-      setOptDekat(null);
-    }, 4000);
+    armTimeout();
 
     setBusy(cmd);
     const ok = await onLamp(cmd, next ? 1 : 0);
-    if (!ok) {
-      setOptKota(null);
-      setOptDekat(null);
-    }
+    if (!ok) clearOptimistic();
     setBusy(null);
   };
 
   const pressDown = () => {
     if (disabled || held) return;
     setHeld(true);
-    pressRef.current = onLamp("jauh", 1);
+    pressRef.current = onLamp("pass", 1);
   };
 
   const pressUp = async () => {
@@ -98,8 +114,16 @@ export default function VixionPanel({
     // Pastikan pesan "tekan" terkirim lebih dulu supaya urutan MQTT benar.
     if (pressRef.current) await pressRef.current;
     pressRef.current = null;
-    await onLamp("jauh", 0);
+    await onLamp("pass", 0);
   };
+
+  const switchClass = (on: boolean) =>
+    cn(
+      "flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+      on
+        ? "border-warn/40 bg-warn/10 text-warn"
+        : "border-line bg-panel2/60 text-mute hover:border-mute/35",
+    );
 
   return (
     <section className="card p-4 sm:p-5" aria-labelledby="vixion-lampu-title">
@@ -115,18 +139,13 @@ export default function VixionPanel({
         </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2">
+      <div className="mt-4 grid grid-cols-3 gap-2">
         <button
           type="button"
           onClick={() => toggle("kota")}
           aria-pressed={kotaOn}
           disabled={disabled || busy !== null}
-          className={cn(
-            "flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl border px-3 py-2 transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-            kotaOn
-              ? "border-warn/40 bg-warn/10 text-warn"
-              : "border-line bg-panel2/60 text-mute hover:border-mute/35",
-          )}
+          className={switchClass(kotaOn)}
         >
           <BulbIcon className="h-5 w-5" />
           <span className="text-xs font-semibold text-ink">Kota</span>
@@ -140,17 +159,26 @@ export default function VixionPanel({
           onClick={() => toggle("dekat")}
           aria-pressed={dekatOn}
           disabled={disabled || busy !== null}
-          className={cn(
-            "flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl border px-3 py-2 transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-            dekatOn
-              ? "border-warn/40 bg-warn/10 text-warn"
-              : "border-line bg-panel2/60 text-mute hover:border-mute/35",
-          )}
+          className={switchClass(dekatOn)}
         >
           <BulbIcon className="h-5 w-5" />
           <span className="text-xs font-semibold text-ink">Dekat</span>
           <span className="text-[10px] font-bold tracking-wide">
             {dekatOn ? "ON" : "OFF"}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => toggle("jauh")}
+          aria-pressed={jauhOn}
+          disabled={disabled || busy !== null}
+          className={switchClass(jauhOn)}
+        >
+          <HighBeamIcon className="h-5 w-5" />
+          <span className="text-xs font-semibold text-ink">Jauh</span>
+          <span className="text-[10px] font-bold tracking-wide">
+            {jauhOn ? "ON" : "OFF"}
           </span>
         </button>
       </div>
@@ -182,7 +210,7 @@ export default function VixionPanel({
         disabled={disabled}
         aria-label="Pass beam — tekan & tahan"
         className={cn(
-          "mt-2 flex min-h-[64px] w-full touch-none select-none items-center justify-center gap-2 rounded-xl border px-3 py-2 transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+          "mt-2 flex min-h-[56px] w-full touch-none select-none items-center justify-center gap-2 rounded-xl border px-3 py-2 transition-colors disabled:cursor-not-allowed disabled:opacity-50",
           held
             ? "border-warn bg-warn text-[#1a1503] shadow-sm shadow-black/30"
             : "border-line bg-panel2/60 text-ink hover:border-mute/35",
@@ -197,7 +225,6 @@ export default function VixionPanel({
 
       <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
         <StateChip label="Pass beam" active={held || state?.in.beam === 1} />
-        <StateChip label="Jauh" active={jauhOn} />
         <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel2 px-2 py-1 text-[10px] font-bold tracking-wide text-mute">
           <DoorIcon className="h-3.5 w-3.5" />
           Jok {jokOn ? "ON" : "OFF"}

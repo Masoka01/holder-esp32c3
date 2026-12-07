@@ -17,6 +17,11 @@ struct StateSnapshot {
   bool inHigh = false;
   bool inBeam = false;
 
+  // Saklar yang diperintahkan dashboard (switch), terpisah dari relay.
+  bool swKota  = false;
+  bool swDekat = false;
+  bool swJauh  = false;
+
   bool outKota    = false;
   bool outDekat   = false;
   bool outJauh    = false;

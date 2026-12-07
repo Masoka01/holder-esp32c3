@@ -28,6 +28,8 @@ export interface DeviceState {
   wifiS?: number;
   in: DeviceInputs;
   out: DeviceOutputs;
+  /** Saklar yang diperintahkan dashboard (firmware Vixion). */
+  sw?: { kota: 0 | 1; dekat: 0 | 1; jauh: 0 | 1 };
 }
 
 export interface DeviceConfig {

@@ -95,6 +95,11 @@ size_t protocolBuildState(char *out, size_t outSize, const StateSnapshot &s) {
   in["high"] = s.inHigh ? 1 : 0;
   in["beam"] = s.inBeam ? 1 : 0;
 
+  JsonObject sw = doc["sw"].to<JsonObject>();
+  sw["kota"]  = s.swKota ? 1 : 0;
+  sw["dekat"] = s.swDekat ? 1 : 0;
+  sw["jauh"]  = s.swJauh ? 1 : 0;
+
   JsonObject outObj = doc["out"].to<JsonObject>();
   outObj["kota"]    = s.outKota ? 1 : 0;
   outObj["dekat"]   = s.outDekat ? 1 : 0;
@@ -177,7 +182,7 @@ bool protocolParseCmd(const char *payload, size_t len, char *cmd, size_t cmdSize
   if (strcmp(name, "mode") == 0) {
     if (val < 0 || val > 2) return false;
   } else if (strcmp(name, "kota") == 0 || strcmp(name, "dekat") == 0 ||
-             strcmp(name, "jauh") == 0) {
+             strcmp(name, "jauh") == 0 || strcmp(name, "pass") == 0) {
     if (val < 0 || val > 1) return false;
   } else if (strcmp(name, "wifi") == 0) {
     if (val < 0 || val > WIFI_EXTEND_MAX_MIN) return false;

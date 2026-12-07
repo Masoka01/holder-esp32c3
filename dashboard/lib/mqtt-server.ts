@@ -217,7 +217,7 @@ export async function publishMode(
 
 /** Kirim perintah lampu Vixion (kota/dekat/jauh, 1 = tekan/nyala). */
 export async function publishLamp(
-  cmd: "kota" | "dekat" | "jauh",
+  cmd: "kota" | "dekat" | "jauh" | "pass",
   value: 0 | 1,
   auth: WriteAuth,
 ): Promise<PublishCmdResult> {

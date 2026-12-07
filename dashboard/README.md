@@ -85,8 +85,8 @@ yang belum mengirim field ini tetap didukung; kartu WiFi menampilkan
 
 - Login kata sandi dengan status error tanpa membocorkan detail server.
 - Tab perangkat di bawah header: **Saklar Ninja** (mode lampu 0/1/2) dan
-  **Vixion** (tombol Kota/Dekat + Pass beam tekan-tahan untuk kedip, jok,
-  dan starter). Pilihan disimpan di `localStorage` (`vega.device`) dan dipulihkan
+  **Vixion** (switch Kota/Dekat/Jauh + tombol Pass beam tekan-tahan untuk
+  kedip, jok, dan starter). Pilihan disimpan di `localStorage` (`vega.device`) dan dipulihkan
   tanpa hydration mismatch. Tab menentukan label panel, wiring, dan isi form
   setelan; topik MQTT tetap sama.
 - Header: status broker vs perangkat, terakhir terlihat, uptime, bar RSSI, mode lampu.

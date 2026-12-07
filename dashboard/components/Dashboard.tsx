@@ -303,6 +303,7 @@ export default function Dashboard() {
         kota: "Kota",
         dekat: "Dekat",
         jauh: "Jauh",
+        pass: "Pass beam",
       };
       try {
         const res = await fetch("/api/cmd", {
@@ -322,8 +323,8 @@ export default function Dashboard() {
         }
         addEvent(
           "info",
-          cmd === "jauh"
-            ? `Jauh ${value ? "ditekan" : "dilepas"}`
+          cmd === "pass"
+            ? `Pass beam ${value ? "ditekan" : "dilepas"}`
             : `${labels[cmd]} ${value ? "ON" : "OFF"}`,
         );
         return true;

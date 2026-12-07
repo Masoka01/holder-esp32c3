@@ -59,7 +59,12 @@ export async function POST(request: NextRequest) {
         const result = await publishMode(value, auth);
         return NextResponse.json({ ok: true, rid: result.rid, ack: null });
       }
-      if (cmd === "kota" || cmd === "dekat" || cmd === "jauh") {
+      if (
+        cmd === "kota" ||
+        cmd === "dekat" ||
+        cmd === "jauh" ||
+        cmd === "pass"
+      ) {
         if (value !== 0 && value !== 1) {
           return badRequest(`Nilai ${cmd} harus 0 atau 1`);
         }

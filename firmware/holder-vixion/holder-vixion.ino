@@ -9,6 +9,8 @@
 //                             tahan >= holdStarterMs = starter
 //    - Dekat ON             : tahan = Jauh berkedip (pass beam)
 //    - Senja saja           : tidak melakukan apa-apa
+//  Switch lampu jauh (toggle dari web) = jauh konstan selama Kota ON,
+//  dan mengalahkan kedip pass beam.
 //
 //  Kota & Dekat bisa dari saklar fisik (level) atau perintah dashboard
 //  (toggle). Dekat ON otomatis menyalakan Kota.
@@ -64,7 +66,8 @@ Settings S;
 // ------------------------------------------------------------
 bool vKota  = false;
 bool vDekat = false;
-bool vJauh  = false;   // true selama tombol jauh dianggap ditekan
+bool vJauhSwitch = false;  // switch lampu jauh (toggle dari web)
+bool vPass  = false;       // trigger pass beam (tekan-tahan dari web)
 
 bool gKota  = false;   // state gabungan terakhir (untuk snapshot)
 bool gDekat = false;
@@ -229,6 +232,10 @@ void buildStateSnapshot(StateSnapshot &s) {
   s.inHigh = (digitalRead(pinInDekat) == LOW);
   s.inBeam = (digitalRead(pinInJauh) == LOW);
 
+  s.swKota  = vKota;
+  s.swDekat = vDekat;
+  s.swJauh  = vJauhSwitch;
+
   s.outKota    = outState(pinKota);
   s.outDekat   = outState(pinDekat);
   s.outJauh    = outState(pinJauh);
@@ -360,15 +367,23 @@ void handleCmd(const uint8_t *payload, unsigned int length) {
       vDekat = on;
       if (on) vKota = true;   // dekat tidak pernah tanpa kota
     } else {
-      vJauh = on;
-      if (!on) {
-        jauhHeldLast = false; // lepas: reset timing tekan-tahan
-        matikanStarter("tombol jauh dilepas");
-      }
+      vJauhSwitch = on;       // switch lampu jauh (bukan trigger)
     }
     handleLights();
     publishStateNow();
     Serial.printf("[MQTT] cmd %s=%d\n", cmd, value);
+    return;
+  }
+
+  if (strcmp(cmd, "pass") == 0) {
+    vPass = (value != 0);
+    if (!vPass) {
+      jauhHeldLast = false;   // lepas: reset timing tekan-tahan
+      matikanStarter("pass beam dilepas");
+    }
+    handleLights();
+    publishStateNow();
+    Serial.printf("[MQTT] cmd pass=%d\n", value);
     return;
   }
 
@@ -421,7 +436,8 @@ void setup() {
   // Pastikan state awal benar-benar konsisten
   vKota  = false;
   vDekat = false;
-  vJauh  = false;
+  vJauhSwitch = false;
+  vPass  = false;
   gKota  = false;
   gDekat = false;
   handleLights();
@@ -495,7 +511,7 @@ void handleLights() {
   gDekat = (pDekat || vDekat);
   gKota  = (pKota || vKota || gDekat);
 
-  const bool jauhPressed = pJauh || vJauh;
+  const bool jauhPressed = pJauh || vPass;
   const uint32_t now = millis();
   const bool jauhPressEdge = jauhPressed && !jauhHeldLast;
 
@@ -541,8 +557,11 @@ void handleLights() {
     }
     jokOn = !starterOn && (int32_t)(jokPulseEnd - now) > 0;
   } else if (gDekat) {
-    // Dekat menyala: jauh berkedip selama ditahan (pass beam).
-    if (jauhPressed) {
+    // Dekat menyala: switch jauh = konstan, kalau tidak: pass beam berkedip.
+    if (vJauhSwitch) {
+      jauhBlink = false;
+      jauhOut  = true;
+    } else if (jauhPressed) {
       if ((now - lastBlink) >= S.blinkMs) {
         lastBlink = now;
         jauhBlink = !jauhBlink;
@@ -551,8 +570,11 @@ void handleLights() {
     } else {
       jauhBlink = false;
     }
+  } else {
+    // Senja saja (Kota ON, Dekat OFF): switch jauh konstan.
+    jauhBlink = false;
+    jauhOut  = vJauhSwitch;
   }
-  // Senja saja (Kota ON, Dekat OFF): Jauh tidak melakukan apa-apa.
   if (gKota || gDekat) jokPulseEnd = 0;
 
   setOut(pinKota, gKota);

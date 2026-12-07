@@ -81,9 +81,9 @@ struct Tombol {
   bool releasedEdge;
 };
 
-Tombol tbKota  = { pinBtnFuel, HIGH, HIGH, 0, false, false };
-Tombol tbDekat = { pinSwHigh, HIGH, HIGH, 0, false, false };
-Tombol tbJauh  = { pinBtnBeam, HIGH, HIGH, 0, false, false };
+Tombol tbKota  = { pinInKota, HIGH, HIGH, 0, false, false };
+Tombol tbDekat = { pinInDekat, HIGH, HIGH, 0, false, false };
+Tombol tbJauh  = { pinInJauh, HIGH, HIGH, 0, false, false };
 
 // ------------------------------------------------------------
 //  State starter
@@ -224,9 +224,9 @@ void buildStateSnapshot(StateSnapshot &s) {
   s.mode = (uint8_t)(gDekat ? 2 : (gKota ? 1 : 0));
   s.start = starterOn;
 
-  s.inFuel = (digitalRead(pinBtnFuel) == LOW);
-  s.inHigh = (digitalRead(pinSwHigh) == LOW);
-  s.inBeam = (digitalRead(pinBtnBeam) == LOW);
+  s.inFuel = (digitalRead(pinInKota) == LOW);
+  s.inHigh = (digitalRead(pinInDekat) == LOW);
+  s.inBeam = (digitalRead(pinInJauh) == LOW);
 
   s.outKota    = outState(pinKota);
   s.outDekat   = outState(pinDekat);
@@ -465,7 +465,7 @@ void loop() {
   // Saat radio off jangan sentuh WiFi/MQTT sama sekali.
   if (wifiOn) {
     const bool allowConnect =
-        !(digitalRead(pinBtnBeam) == LOW || starterOn);
+        !(digitalRead(pinInJauh) == LOW || starterOn);
     netLoop(now, allowConnect);
 
     if (netTakeConnectedFlag()) {
@@ -485,9 +485,9 @@ void handleLights() {
   bacaTombol(tbDekat);
   bacaTombol(tbJauh);
 
-  const bool pKota  = (digitalRead(pinBtnFuel) == LOW);
-  const bool pDekat = (digitalRead(pinSwHigh) == LOW);
-  const bool pJauh  = (digitalRead(pinBtnBeam) == LOW);
+  const bool pKota  = (digitalRead(pinInKota) == LOW);
+  const bool pDekat = (digitalRead(pinInDekat) == LOW);
+  const bool pJauh  = (digitalRead(pinInJauh) == LOW);
 
   // Dekat tidak pernah menyala tanpa Kota.
   gDekat = (pDekat || vDekat);

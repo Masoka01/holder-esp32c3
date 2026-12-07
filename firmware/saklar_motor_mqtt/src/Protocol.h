@@ -1,0 +1,51 @@
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "Settings.h"
+
+// Snapshot state untuk payload "state". Tidak mengubah state internal.
+struct StateSnapshot {
+  uint32_t up   = 0;   // uptime detik
+  int      rssi = 0;   // WiFi.RSSI()
+  uint8_t  mode = 0;   // 0..2
+  bool     start = false;
+
+  bool inFuel = false;
+  bool inHigh = false;
+  bool inBeam = false;
+
+  bool outKota    = false;
+  bool outDekat   = false;
+  bool outJauh    = false;
+  bool outJok     = false;
+  bool outStarter = false;
+};
+
+// ------------------------------------------------------------
+//  Builder JSON (retained payload).
+//  Mengembalikan 0 jika buffer terlalu kecil.
+// ------------------------------------------------------------
+size_t protocolBuildState(char *out, size_t outSize, const StateSnapshot &s);
+size_t protocolBuildConfig(char *out, size_t outSize, const Settings &s);
+
+// Ack config: {"rid":"...","ok":true,"config":{...}}
+size_t protocolBuildAckOk(char *out, size_t outSize, const char *rid,
+                          const Settings &s);
+
+// Ack gagal: {"rid":"...","ok":false,"error":"..."}
+size_t protocolBuildAckError(char *out, size_t outSize, const char *rid,
+                             const char *error);
+
+// ------------------------------------------------------------
+//  Parser
+// ------------------------------------------------------------
+// Terapkan subset field dari TOPIC_CONFIG_SET ke s (lalu sanitize).
+// rid selalu diisi ("" jika tidak ada). error diisi saat gagal.
+bool protocolParseConfigPatch(const char *payload, size_t len, Settings &s,
+                              char *rid, size_t ridSize,
+                              char *error, size_t errorSize);
+
+// Hanya menerima {"cmd":"mode","value":0|1|2}.
+bool protocolParseCmd(const char *payload, size_t len, int &modeValue);

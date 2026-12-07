@@ -1,0 +1,24 @@
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Secrets firmware (jangan pernah commit)
+firmware/**/secrets.h
+!firmware/**/secrets.example.h
+
+# Build
+build/
+*.bin
+*.elf
+*.map
+
+# OS / editor
+.DS_Store
+*.swp

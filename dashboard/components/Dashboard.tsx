@@ -1,0 +1,329 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { DeviceConfig, ModeValue } from "@/lib/device";
+import { MODE_SHORT } from "@/lib/device";
+import { type LogEvent, type LogKind, type Toast } from "@/lib/log";
+import { useMqttDevice, type MqttInfo } from "@/lib/use-mqtt-device";
+import Header from "./Header";
+import LoginScreen from "./LoginScreen";
+import LivePanel from "./LivePanel";
+import ConfigForm, { type SaveResult } from "./ConfigForm";
+import EventLog from "./EventLog";
+import OfflineBanner from "./OfflineBanner";
+import Toasts from "./Toasts";
+
+type AuthState = "checking" | "login" | "ready";
+
+interface CmdResponse {
+  ok?: boolean;
+  rid?: string | null;
+  ack?: unknown;
+  error?: string;
+}
+
+type CmdResult =
+  | { ok: true; rid: string | null; ack: unknown }
+  | { ok: false; error: string };
+
+const STALE_AFTER_MS = 120_000;
+
+function makeId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+async function fetchSession(): Promise<MqttInfo | null> {
+  try {
+    const response = await fetch("/api/session", { cache: "no-store" });
+    if (!response.ok) return null;
+    const data = (await response.json().catch(() => null)) as
+      | { ok?: boolean; mqtt?: MqttInfo }
+      | null;
+    return data?.ok === true && data.mqtt ? data.mqtt : null;
+  } catch {
+    return null;
+  }
+}
+
+async function postCmd(payload: unknown): Promise<CmdResult> {
+  try {
+    const response = await fetch("/api/cmd", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = (await response.json().catch(() => null)) as CmdResponse | null;
+    if (!response.ok || !data || data.ok !== true) {
+      return {
+        ok: false,
+        error: data?.error ?? `Permintaan gagal (${response.status}).`,
+      };
+    }
+    return { ok: true, rid: data.rid ?? null, ack: data.ack ?? null };
+  } catch {
+    return { ok: false, error: "Tidak dapat menghubungi server." };
+  }
+}
+
+export default function Dashboard() {
+  const [auth, setAuth] = useState<AuthState>("checking");
+  const [info, setInfo] = useState<MqttInfo | null>(null);
+  const [events, setEvents] = useState<LogEvent[]>([]);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [sendingMode, setSendingMode] = useState<ModeValue | null>(null);
+  const [optimisticMode, setOptimisticMode] = useState<ModeValue | null>(null);
+  const [now, setNow] = useState<number>(() => Date.now());
+  const toastTimers = useRef<Map<string, number>>(new Map());
+
+  const addEvent = useCallback((kind: LogKind, text: string) => {
+    setEvents((prev) =>
+      [{ id: makeId(), ts: Date.now(), kind, text }, ...prev].slice(0, 20),
+    );
+  }, []);
+
+  const pushToast = useCallback((kind: LogKind, text: string) => {
+    const id = makeId();
+    setToasts((prev) => [...prev, { id, kind, text }].slice(-4));
+    if (typeof window !== "undefined") {
+      const timer = window.setTimeout(() => {
+        setToasts((prev) => prev.filter((toast) => toast.id !== id));
+        toastTimers.current.delete(id);
+      }, 4000);
+      toastTimers.current.set(id, timer);
+    }
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((toast) => toast.id !== id));
+    const timer = toastTimers.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      toastTimers.current.delete(id);
+    }
+  }, []);
+
+  // Jam internal untuk label relatif; tidak memicu layout shift.
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 10_000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  // Bersihkan timer toast saat unmount.
+  useEffect(() => {
+    const timers = toastTimers.current;
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
+
+  // Pulihkan sesi saat halaman dimuat.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const session = await fetchSession();
+      if (!alive) return;
+      if (session) {
+        setInfo(session);
+        setAuth("ready");
+        addEvent("info", "Sesi dipulihkan");
+      } else {
+        setAuth("login");
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [addEvent]);
+
+  const device = useMqttDevice(auth === "ready" ? info : null, addEvent);
+
+  const deviceId = useMemo(() => {
+    const parts = info?.topics.state.split("/") ?? [];
+    return parts[1] && parts[1].length > 0 ? parts[1] : "esp32";
+  }, [info]);
+
+  const ready = auth === "ready";
+  const canControl =
+    ready &&
+    device.conn === "connected" &&
+    device.online === true &&
+    !(device.lastSeen !== null && now - device.lastSeen > STALE_AFTER_MS);
+
+  const stale =
+    device.online === true &&
+    device.lastSeen !== null &&
+    now - device.lastSeen > STALE_AFTER_MS;
+
+  const mode: ModeValue | null = optimisticMode ?? device.state?.mode ?? null;
+
+  // Lepaskan nilai optimistis setelah perangkat mengonfirmasi, atau batalkan
+  // setelah 6 detik bila status tidak berubah.
+  useEffect(() => {
+    if (optimisticMode === null) return;
+    if (device.state?.mode === optimisticMode) {
+      setOptimisticMode(null);
+      return;
+    }
+    const timer = window.setTimeout(() => setOptimisticMode(null), 10000);
+    return () => window.clearTimeout(timer);
+  }, [optimisticMode, device.state?.mode]);
+
+  async function handleLogin(
+    password: string,
+  ): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const response = await fetch("/api/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      if (!response.ok) {
+        return {
+          ok: false,
+          error:
+            response.status === 401
+              ? "Kata sandi salah."
+              : "Permintaan masuk ditolak.",
+        };
+      }
+      const session = await fetchSession();
+      if (!session) {
+        return {
+          ok: false,
+          error: "Sesi tidak dapat dibuat. Akses dashboard melalui HTTPS.",
+        };
+      }
+      setInfo(session);
+      setAuth("ready");
+      setNow(Date.now());
+      addEvent("info", "Sesi dibuka");
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Tidak dapat menghubungi server." };
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await fetch("/api/session", { method: "DELETE" });
+    } catch {
+      // Tetap bersihkan state lokal.
+    }
+    setInfo(null);
+    setAuth("login");
+    setEvents([]);
+    setToasts([]);
+    setSendingMode(null);
+    setOptimisticMode(null);
+  }
+
+  const handleMode = useCallback(
+    async (value: ModeValue) => {
+      if (!canControl || sendingMode !== null) return;
+      setSendingMode(value);
+      setOptimisticMode(value);
+      addEvent("info", `Perintah mode → ${MODE_SHORT[value]}`);
+      const result = await postCmd({ type: "cmd", cmd: "mode", value });
+      if (result.ok) {
+        addEvent("ok", `Mode ${MODE_SHORT[value]} terkirim (rid ${result.rid?.slice(0, 8) ?? "—"})`);
+        pushToast("ok", `Mode ${MODE_SHORT[value]} terkirim`);
+      } else {
+        setOptimisticMode(null);
+        addEvent("bad", `Perintah mode gagal: ${result.error}`);
+        pushToast("bad", result.error);
+      }
+      setSendingMode(null);
+    },
+    [canControl, sendingMode, addEvent, pushToast],
+  );
+
+  const handleSaveConfig = useCallback(
+    async (config: DeviceConfig): Promise<SaveResult> => {
+      if (!canControl) {
+        return { ok: false, message: "Perangkat sedang offline. Coba lagi nanti." };
+      }
+      const result = await postCmd({ type: "config", config });
+      if (result.ok) {
+        const rid = result.rid?.slice(0, 8) ?? "—";
+        addEvent("ok", `Konfigurasi disimpan · ack rid ${rid}`);
+        pushToast("ok", "Konfigurasi diterima perangkat.");
+        return { ok: true, message: `Ack diterima dari perangkat (rid ${rid}).` };
+      }
+      addEvent("bad", `Simpan konfigurasi gagal: ${result.error}`);
+      pushToast("bad", result.error);
+      return { ok: false, message: result.error };
+    },
+    [canControl, addEvent, pushToast],
+  );
+
+  if (auth === "checking") {
+    return (
+      <main className="flex min-h-screen items-center justify-center px-4">
+        <div className="flex items-center gap-2.5 text-sm text-mute" role="status">
+          <span className="spinner h-4 w-4 rounded-full border-2 border-mute border-t-transparent" />
+          Memeriksa sesi…
+        </div>
+      </main>
+    );
+  }
+
+  if (auth === "login") {
+    return <LoginScreen onLogin={handleLogin} />;
+  }
+
+  return (
+    <main className="min-h-screen">
+      <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-4 sm:px-6 sm:pt-6">
+        <Header
+          deviceId={deviceId}
+          conn={device.conn}
+          online={device.online}
+          lastSeen={device.lastSeen}
+          now={now}
+          uptime={device.state?.up ?? null}
+          rssi={device.state?.rssi ?? null}
+          mode={mode}
+          stale={stale}
+          onLogout={handleLogout}
+        />
+
+        <OfflineBanner
+          conn={device.conn}
+          online={device.online}
+          stale={stale}
+          lastSeen={device.lastSeen}
+          now={now}
+        />
+
+        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[1.1fr_0.9fr]">
+          <div className="space-y-3">
+            <LivePanel
+              state={device.state}
+              mode={mode}
+              pendingMode={sendingMode}
+              disabled={!canControl}
+              onMode={handleMode}
+            />
+            <ConfigForm
+              config={device.config}
+              disabled={!canControl}
+              onSave={handleSaveConfig}
+            />
+          </div>
+
+          <div className="lg:sticky lg:top-4 lg:self-start">
+            <EventLog events={events} onClear={() => setEvents([])} />
+          </div>
+        </div>
+
+        <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-[10px] text-mute/70">
+          <span>Dashboard internal · MQTT over WSS · kredensial tulis tetap di server</span>
+          <span className="font-mono">ninja/{deviceId}</span>
+        </footer>
+      </div>
+
+      <Toasts toasts={toasts} onDismiss={dismissToast} />
+    </main>
+  );
+}

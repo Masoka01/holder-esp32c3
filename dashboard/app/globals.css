@@ -1,0 +1,97 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: #0b0f0d;
+  color: #e6efe9;
+  overflow-x: hidden;
+}
+
+body {
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(251, 191, 36, 0.28);
+  color: #f8fafc;
+}
+
+:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #25302a transparent;
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-panel;
+  }
+
+  .card-inset {
+    @apply rounded-xl border border-line/80 bg-panel2/70;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-mute;
+  }
+
+  .field {
+    @apply h-11 w-full rounded-xl border border-line bg-panel2 px-3 text-sm text-ink outline-none transition-colors placeholder:text-mute/50 focus:border-warn/70 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  .btn-primary {
+    @apply btn bg-warn text-[#1a1503] hover:bg-warn/90 active:bg-warn/80;
+  }
+
+  .btn-ghost {
+    @apply btn border border-line bg-panel2 text-ink hover:border-mute/40 hover:bg-line/40 active:bg-line/60;
+  }
+
+  .btn-danger {
+    @apply btn border border-bad/30 bg-bad/10 text-bad hover:bg-bad/15 active:bg-bad/20;
+  }
+}
+
+@keyframes spinSlow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinner {
+  animation: spinSlow 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-blinkSoft,
+  .animate-rise {
+    animation: none !important;
+  }
+
+  .spinner {
+    animation-duration: 2.4s;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

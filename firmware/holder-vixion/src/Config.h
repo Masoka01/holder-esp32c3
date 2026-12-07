@@ -87,6 +87,8 @@ constexpr uint16_t DEBOUNCE_MS = 30;
 
 // Vixion: tahan tombol Jauh 600 ms = starter (bukan 500 ms seperti Ninja).
 constexpr uint16_t DEFAULT_HOLD_STARTER_MS     = 600;
+// Jok Vixion: sekali tekan = relay nyala 1 detik lalu lepas sendiri.
+constexpr uint16_t JOK_PULSE_MS                = 1000;
 constexpr uint16_t DEFAULT_STARTER_COOLDOWN_MS = 1500;
 constexpr uint16_t DEFAULT_BLINK_MS            = 120;
 

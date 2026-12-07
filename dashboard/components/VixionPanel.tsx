@@ -196,6 +196,7 @@ export default function VixionPanel({
       </button>
 
       <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
+        <StateChip label="Pass beam" active={held || state?.in.beam === 1} />
         <StateChip label="Jauh" active={jauhOn} />
         <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel2 px-2 py-1 text-[10px] font-bold tracking-wide text-mute">
           <DoorIcon className="h-3.5 w-3.5" />

@@ -97,6 +97,7 @@ unsigned long starterCooldown  = 0;      // millis() terkecil untuk starter lagi
 // ------------------------------------------------------------
 bool          jauhHeldLast = false;
 unsigned long jauhStart    = 0;          // millis() saat jauh mulai ditekan
+unsigned long jokPulseEnd  = 0;          // millis() akhir pulsa jok (1 detik)
 bool          jauhBlink    = false;
 unsigned long lastBlink    = 0;
 
@@ -431,6 +432,7 @@ void setup() {
   starterThisPress = false;
   jauhBlink = false;
   jauhHeldLast = false;
+  jokPulseEnd = 0;
 
   Serial.println(F("=============================="));
   Serial.println(F("  HOLDER-VIXION MQTT - ESP32-C3"));
@@ -495,9 +497,10 @@ void handleLights() {
 
   const bool jauhPressed = pJauh || vJauh;
   const uint32_t now = millis();
+  const bool jauhPressEdge = jauhPressed && !jauhHeldLast;
 
   // Transisi tekan / lepas tombol jauh.
-  if (jauhPressed && !jauhHeldLast) {
+  if (jauhPressEdge) {
     jauhStart        = now;
     starterThisPress = false;
     jauhBlink        = false;
@@ -522,15 +525,21 @@ void handleLights() {
   bool jauhOut  = false;
 
   if (!gKota && !gDekat) {
-    // Semua lampu mati: tahan pendek = jok, tahan >= holdStarterMs = starter.
+    // Semua lampu mati: sekali tekan = pulsa jok 1 detik,
+    // tahan >= holdStarterMs = starter (pulsa jok dibatalkan).
     if (jauhPressed && !starterThisPress && !starterOn &&
         held >= S.holdStarterMs && siapStarter()) {
       starterThisPress = true;
       starterOn        = true;
+      jokPulseEnd      = 0;
       setOut(pinStarter, true);
       Serial.println(F("[MOTOR] starter ON"));
     }
-    jokOn = jauhPressed && !starterOn && held < S.holdStarterMs;
+    if (jauhPressEdge && !starterThisPress && !starterOn) {
+      jokPulseEnd = now + JOK_PULSE_MS;
+      Serial.println(F("[MOTOR] jok pulsa 1 detik"));
+    }
+    jokOn = !starterOn && (int32_t)(jokPulseEnd - now) > 0;
   } else if (gDekat) {
     // Dekat menyala: jauh berkedip selama ditahan (pass beam).
     if (jauhPressed) {
@@ -544,6 +553,7 @@ void handleLights() {
     }
   }
   // Senja saja (Kota ON, Dekat OFF): Jauh tidak melakukan apa-apa.
+  if (gKota || gDekat) jokPulseEnd = 0;
 
   setOut(pinKota, gKota);
   setOut(pinDekat, dekatOut);

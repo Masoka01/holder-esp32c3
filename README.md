@@ -93,13 +93,13 @@ sedang ter-flash.
 | Tombol | mode lampu 0/1/2 | Kota, Dekat, Jauh |
 | Input fisik | Fuel 0, High 1, Beam 3 | Kota 0, Dekat 1, Jauh 3 |
 | Starter | tahan Fuel 500 ms | tahan Pass beam 600 ms (saat semua lampu mati) |
-| Jok | tahan Beam saat dekat mati | tahan Pass beam < 600 ms saat semua lampu mati |
+| Jok | tahan Beam saat dekat mati | sekali tekan Pass beam = relay jok 1 detik (tahan ≥ 600 ms = starter) |
 | Kedip jauh | tahan Beam saat mode 2 | tahan Pass beam saat Dekat ON |
 
 Aturan Vixion: Dekat tidak pernah tanpa Kota; tombol Pass beam (GPIO3) berkedip
-saat Dekat menyala, membuka jok atau menyalakan starter saat semua lampu mati,
-dan tidak melakukan apa-apa saat hanya lampu Kota yang menyala. Semua timing
-dihitung di board.
+saat Dekat menyala, memicu pulsa jok 1 detik atau starter (tahan ≥ 600 ms) saat
+semua lampu mati, dan tidak melakukan apa-apa saat hanya lampu Kota yang
+menyala. Semua timing dihitung di board.
 
 ## Jendela WiFi
 

@@ -41,7 +41,7 @@ server tidak diverifikasi). Untuk verifikasi penuh:
 
 1. Di **Overview**, unduh **CA certificate**.
 2. Tempel isi PEM ke `MQTT_CA_PEM` di
-   `firmware/saklar_motor_mqtt/src/Config.h`.
+   `firmware/saklar_motor/src/Config.h`.
 3. Set `#define MQTT_TLS_INSECURE 0`, compile ulang.
 
 ## 4. Tes broker dari PC

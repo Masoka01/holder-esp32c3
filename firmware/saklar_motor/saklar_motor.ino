@@ -1,5 +1,5 @@
 // ============================================================
-//  saklar_motor_mqtt — lampu + starter motor, ESP32-C3
+//  saklar_motor — lampu + starter motor, ESP32-C3
 //
 //  Menggantikan logika saklar lama:
 //    - Tombol Fuel   : tap = ganti mode lampu, hold = starter

@@ -18,8 +18,8 @@ HP / browser ──HTTPS──> Vercel (Next.js)
 
 ```
 motor-iot/
-├── firmware/saklar_motor_mqtt/   # Arduino sketch (ESP32-C3)
-│   ├── saklar_motor_mqtt.ino
+├── firmware/saklar_motor/   # Arduino sketch (ESP32-C3)
+│   ├── saklar_motor.ino
 │   └── src/                      # Config, secrets, Settings(NVS), Pins, Net, Protocol
 ├── dashboard/                    # Next.js 16 + Tailwind, deploy ke Vercel
 ├── broker/README.md              # langkah setup EMQX + ACL
@@ -50,7 +50,7 @@ Ikuti [`broker/README.md`](broker/README.md). Yang dibutuhkan nanti:
 ## 2. Firmware
 
 ```bash
-cd firmware/saklar_motor_mqtt
+cd firmware/saklar_motor
 cp src/secrets.example.h src/secrets.h
 # isi WIFI_SSID, WIFI_PASS, MQTT_HOST, DEVICE_PASS
 ```
@@ -61,14 +61,14 @@ Compile:
 
 ```bash
 arduino-cli compile --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc \
-  /home/mayoni/Documents/Coding/motor-iot/firmware/saklar_motor_mqtt
+  /home/mayoni/Documents/Coding/motor-iot/firmware/saklar_motor
 ```
 
 Upload (ganti port bila perlu):
 
 ```bash
 arduino-cli upload -p /dev/ttyACM0 --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc \
-  /home/mayoni/Documents/Coding/motor-iot/firmware/saklar_motor_mqtt
+  /home/mayoni/Documents/Coding/motor-iot/firmware/saklar_motor
 ```
 
 Yang berubah dari `saklar_motor` versi web:

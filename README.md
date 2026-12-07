@@ -35,7 +35,7 @@ motor-iot/
 | `vega/<id>/config` | board → semua | ya | 5 setelan aktif (debounce tetap 30 ms) |
 | `vega/<id>/config/set` | dashboard → board | tidak | setelan parsial + `rid` |
 | `vega/<id>/ack` | board → dashboard | tidak | hasil simpan setelan |
-| `vega/<id>/cmd` | dashboard → board | tidak | `mode` 0..2 (Ninja), `kota`/`dekat`/`jauh` 0..1 (Vixion), `wifi` 0..60 |
+| `vega/<id>/cmd` | dashboard → board | tidak | `mode` 0..2 (Ninja), `kota`/`dekat`/`jauh` 0..1 (Vixion, `jauh` = pass beam), `wifi` 0..60 |
 | `vega/<id>/status` | board → semua | ya | `online` / `offline` (LWT) |
 
 `<id>` default `esp32` (`DEVICE_ID` di dashboard, `DEVICE_ID` di `Config.h`).
@@ -92,14 +92,14 @@ sedang ter-flash.
 | --- | --- | --- |
 | Tombol | mode lampu 0/1/2 | Kota, Dekat, Jauh |
 | Input fisik | Fuel 0, High 1, Beam 3 | Kota 0, Dekat 1, Jauh 3 |
-| Starter | tahan Fuel 500 ms | tahan Jauh 600 ms (saat semua lampu mati) |
-| Jok | tahan Beam saat dekat mati | tahan Jauh < 600 ms saat semua lampu mati |
-| Kedip jauh | tahan Beam saat mode 2 | tahan Jauh saat Dekat ON |
+| Starter | tahan Fuel 500 ms | tahan Pass beam 600 ms (saat semua lampu mati) |
+| Jok | tahan Beam saat dekat mati | tahan Pass beam < 600 ms saat semua lampu mati |
+| Kedip jauh | tahan Beam saat mode 2 | tahan Pass beam saat Dekat ON |
 
-Aturan Vixion: Dekat tidak pernah tanpa Kota; tahan Jauh saat senja (Kota saja)
-menyalakan Dekat + Jauh penuh; saat Dekat menyala Jauh berkedip; saat semua
-lampu mati Jauh membuka jok atau menyalakan starter. Semua timing dihitung di
-board.
+Aturan Vixion: Dekat tidak pernah tanpa Kota; tombol Pass beam (GPIO3) berkedip
+saat Dekat menyala, membuka jok atau menyalakan starter saat semua lampu mati,
+dan tidak melakukan apa-apa saat hanya lampu Kota yang menyala. Semua timing
+dihitung di board.
 
 ## Jendela WiFi
 

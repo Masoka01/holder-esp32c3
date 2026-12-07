@@ -85,8 +85,8 @@ yang belum mengirim field ini tetap didukung; kartu WiFi menampilkan
 
 - Login kata sandi dengan status error tanpa membocorkan detail server.
 - Tab perangkat di bawah header: **Saklar Ninja** (mode lampu 0/1/2) dan
-  **Vixion** (tombol Kota/Dekat/Jauh, Jauh tekan-tahan untuk kedip, jok, dan
-  starter). Pilihan disimpan di `localStorage` (`vega.device`) dan dipulihkan
+  **Vixion** (tombol Kota/Dekat + Pass beam tekan-tahan untuk kedip, jok,
+  dan starter). Pilihan disimpan di `localStorage` (`vega.device`) dan dipulihkan
   tanpa hydration mismatch. Tab menentukan label panel, wiring, dan isi form
   setelan; topik MQTT tetap sama.
 - Header: status broker vs perangkat, terakhir terlihat, uptime, bar RSSI, mode lampu.
@@ -98,7 +98,7 @@ yang belum mengirim field ini tetap didukung; kartu WiFi menampilkan
   tombol kembalikan bawaan.
 - Log 20 peristiwa terakhir (koneksi, perintah, ack/error) dengan tombol bersihkan.
 - Kartu wiring di bawah log: peta pin final dari `src/Pins.h` — input
-  Fuel/High/Beam (Ninja) atau Kota/Dekat/Jauh (Vixion) di GPIO0/1/3, aktif LOW;
+  Fuel/High/Beam (Ninja) atau Kota/Dekat/Pass beam (Vixion) di GPIO0/1/3, aktif LOW;
   output relay Kota/Dekat/Jauh/Jok/Starter di GPIO4/5/6/7/10, aktif HIGH.
 - Banner membedakan **broker terputus** dari **perangkat offline**; kontrol
   dinonaktifkan namun tata letak tetap stabil.

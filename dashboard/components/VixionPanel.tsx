@@ -180,7 +180,7 @@ export default function VixionPanel({
           }
         }}
         disabled={disabled}
-        aria-label="Jauh — tahan untuk aksi"
+        aria-label="Pass beam — tekan & tahan"
         className={cn(
           "mt-2 flex min-h-[64px] w-full touch-none select-none items-center justify-center gap-2 rounded-xl border px-3 py-2 transition-colors disabled:cursor-not-allowed disabled:opacity-50",
           held
@@ -189,16 +189,11 @@ export default function VixionPanel({
         )}
       >
         <HighBeamIcon className={cn("h-5 w-5", held ? "" : "text-mute")} />
-        <span className="text-sm font-semibold">Jauh</span>
+        <span className="text-sm font-semibold">Pass beam</span>
         <span className="text-[10px] font-medium opacity-80">
           {held ? "ditahan" : "tekan & tahan"}
         </span>
       </button>
-
-      <p className="mt-2 text-[11px] leading-snug text-mute">
-        Dekat ON = jauh berkedip. Senja saja = dekat + jauh penuh. Semua lampu
-        mati = jok (tahan pendek) atau starter (tahan lebih lama).
-      </p>
 
       <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
         <StateChip label="Jauh" active={jauhOn} />

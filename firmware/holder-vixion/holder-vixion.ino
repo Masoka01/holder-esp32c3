@@ -4,11 +4,11 @@
 //  Tiga input (sama seperti Ninja): Kota 0 | Dekat 1 | Jauh 3
 //  Dashboard hanya punya 3 tombol: Kota, Dekat, Jauh.
 //
-//  Aturan tombol Jauh (momentary, tekan-tahan):
+//  Aturan tombol Pass beam (GPIO3, momentary tekan-tahan):
 //    - Kota OFF & Dekat OFF : tahan < holdStarterMs = jok terbuka
 //                             tahan >= holdStarterMs = starter
-//    - Kota ON  & Dekat OFF : tahan = Dekat + Jauh nyala penuh
-//    - Dekat ON             : tahan = Jauh berkedip (gaya Ninja)
+//    - Dekat ON             : tahan = Jauh berkedip (pass beam)
+//    - Senja saja           : tidak melakukan apa-apa
 //
 //  Kota & Dekat bisa dari saklar fisik (level) atau perintah dashboard
 //  (toggle). Dekat ON otomatis menyalakan Kota.
@@ -531,12 +531,8 @@ void handleLights() {
       Serial.println(F("[MOTOR] starter ON"));
     }
     jokOn = jauhPressed && !starterOn && held < S.holdStarterMs;
-  } else if (!gDekat) {
-    // Senja: tahan jauh = Dekat + Jauh nyala penuh.
-    dekatOut = jauhPressed;
-    jauhOut  = jauhPressed;
-  } else {
-    // Dekat menyala: jauh berkedip selama ditahan (gaya Ninja).
+  } else if (gDekat) {
+    // Dekat menyala: jauh berkedip selama ditahan (pass beam).
     if (jauhPressed) {
       if ((now - lastBlink) >= S.blinkMs) {
         lastBlink = now;
@@ -547,6 +543,7 @@ void handleLights() {
       jauhBlink = false;
     }
   }
+  // Senja saja (Kota ON, Dekat OFF): Jauh tidak melakukan apa-apa.
 
   setOut(pinKota, gKota);
   setOut(pinDekat, dekatOut);

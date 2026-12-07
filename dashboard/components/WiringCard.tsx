@@ -20,9 +20,9 @@ const INPUTS_VIXION: WiringInput[] = [
   { label: "Kota", gpio: 0, note: "saklar senja / lampu kota" },
   { label: "Dekat", gpio: 1, note: "saklar lampu dekat (otomatis kota)" },
   {
-    label: "Jauh",
+    label: "Pass beam",
     gpio: 3,
-    note: "tekan-tahan: kedip jauh / jok / starter",
+    note: "tekan-tahan: kedip jauh, jok, atau starter",
   },
 ];
 
@@ -110,8 +110,8 @@ export default function WiringCard({ variant = "ninja" }: { variant?: "ninja" | 
         </p>
         {variant === "vixion" ? (
           <p className="text-[10.5px] leading-relaxed text-mute">
-            Jauh saat semua lampu mati: jok (tahan &lt; tahan-starter) atau
-            starter (≥ tahan-starter).
+            Pass beam: kedip saat Dekat ON; saat semua lampu mati = jok (tahan
+            &lt; tahan-starter) atau starter (≥ tahan-starter).
           </p>
         ) : null}
       </div>

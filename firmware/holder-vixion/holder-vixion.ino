@@ -5,15 +5,13 @@
 //  Dashboard hanya punya 3 tombol: Kota, Dekat, Jauh.
 //
 //  Aturan tombol Pass beam (GPIO3, momentary tekan-tahan):
-//    - Kota OFF & Dekat OFF : tahan < holdStarterMs = jok terbuka
+//    - Kota OFF & Dekat OFF : tekan = pulsa jok 1 detik
 //                             tahan >= holdStarterMs = starter
-//    - Kota/Dekat menyala   : high switch atau pass beam = lampu jauh ON
-//                             konstan (tidak berkedip)
-//    - Senja saja           : high switch = lampu jauh ON konstan
-//  GPIO3 dipakai bersama oleh high switch (latching) dan trigger pass beam
-//  (momentary). Satu pin digital tidak bisa membedakan keduanya; keduanya
-//  diperlakukan sama untuk lampu jauh. Indikator Pass beam di web berkedip
-//  saat pin aktif. Saat semua lampu mati, pin yang sama memicu jok/starter.
+//    - Dekat ON             : sama seperti semua lampu mati (jok/starter)
+//    - Kota saja            : sementara switch jauh (akan dibenahi)
+//  GPIO3 = input lampu jauh (high switch). Karena hanya satu pin, fungsi
+//  jok/starter dipicu dari pin yang sama saat lampu mati atau Dekat nyala.
+//  Perilaku lampu jauh saat Kota saja masih sementara dan akan dibenahi.
 //
 //  Kota & Dekat bisa dari saklar fisik (level) atau perintah dashboard
 //  (toggle). Dekat ON otomatis menyalakan Kota.
@@ -534,18 +532,22 @@ void handleLights() {
 
   const uint32_t held = jauhPressed ? (now - jauhStart) : 0;
 
-  // Starter hanya boleh di kondisi semua lampu mati.
-  if (starterOn && (gKota || gDekat)) {
-    matikanStarter("lampu dinyalakan");
+  // Starter dibatalkan hanya kalau masuk mode lampu Kota saja.
+  if (starterOn && gKota && !gDekat) {
+    matikanStarter("lampu kota dinyalakan");
   }
+
+  // Aturan GPIO3 (sesuai permintaan):
+  //   - semua lampu mati  -> tekan = jok 1 detik, tahan >= 600 ms = starter
+  //   - lampu Dekat nyala -> sama persis seperti semua lampu mati
+  //   - lampu Kota saja   -> sementara mengikuti switch jauh (dibenahi nanti)
+  const bool modeJok = (!gKota && !gDekat) || gDekat;
 
   bool jokOn    = false;
   bool dekatOut = gDekat;
   bool jauhOut  = false;
 
-  if (!gKota && !gDekat) {
-    // Semua lampu mati: sekali tekan = pulsa jok 1 detik,
-    // tahan >= holdStarterMs = starter (pulsa jok dibatalkan).
+  if (modeJok) {
     if (jauhPressed && !starterThisPress && !starterOn &&
         held >= S.holdStarterMs && siapStarter()) {
       starterThisPress = true;
@@ -560,13 +562,10 @@ void handleLights() {
     }
     jokOn = !starterOn && (int32_t)(jokPulseEnd - now) > 0;
   } else {
-    // Lampu menyala (Kota dan/atau Dekat): lampu jauh menyala konstan.
-    // GPIO3 dipakai bersama high switch dan pass beam, jadi keduanya
-    // diperlakukan sama: menekan salah satunya = lampu jauh ON.
     jauhBlink = false;
     jauhOut  = vJauhSwitch || jauhPressed;
+    jokPulseEnd = 0;
   }
-  if (gKota || gDekat) jokPulseEnd = 0;
 
   setOut(pinKota, gKota);
   setOut(pinDekat, dekatOut);

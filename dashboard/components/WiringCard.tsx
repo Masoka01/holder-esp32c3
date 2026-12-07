@@ -20,9 +20,9 @@ const INPUTS_VIXION: WiringInput[] = [
   { label: "Kota", gpio: 0, note: "saklar senja / lampu kota" },
   { label: "Dekat", gpio: 1, note: "saklar lampu dekat (otomatis kota)" },
   {
-    label: "High / Pass beam",
+    label: "Lampu jauh",
     gpio: 3,
-    note: "dua tombol jadi satu GPIO: lampu jauh ON",
+    note: "tekan = jok 1 dtk · tahan ≥ 600 ms = starter",
   },
 ];
 
@@ -110,9 +110,9 @@ export default function WiringCard({ variant = "ninja" }: { variant?: "ninja" | 
         </p>
         {variant === "vixion" ? (
           <p className="text-[10.5px] leading-relaxed text-mute">
-            High switch dan pass beam berbagi GPIO3 dan tidak bisa dibedakan;
-            keduanya menyalakan lampu jauh konstan. Saat semua lampu mati, GPIO3
-            memicu jok (tahan &lt; tahan-starter) atau starter (≥ tahan-starter).
+            GPIO3 (lampu jauh): saat semua lampu mati atau lampu Dekat menyala,
+            tekan = jok 1 detik dan tahan ≥ tahan-starter = starter. Perilaku
+            lampu jauh saat lampu Kota saja masih akan dibenahi.
           </p>
         ) : null}
       </div>

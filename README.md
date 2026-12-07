@@ -96,12 +96,10 @@ sedang ter-flash.
 | Jok | tahan Beam saat dekat mati | sekali tekan Pass beam = relay jok 1 detik (tahan ≥ 600 ms = starter) |
 | Kedip jauh | tahan Beam saat mode 2 | tahan Pass beam saat Dekat ON |
 
-Aturan Vixion: Dekat tidak pernah tanpa Kota; switch Jauh menyalakan lampu jauh
-konstan (saat Kota atau Dekat menyala). GPIO3 dipakai bersama oleh high switch
-dan trigger pass beam — satu pin digital tidak bisa membedakan keduanya, jadi
-keduanya menyalakan lampu jauh konstan dan indikator Pass beam di web berkedip
-saat pin aktif. Saat semua lampu mati, GPIO3 memicu pulsa jok 1 detik atau
-starter (tahan ≥ 600 ms). Semua timing dihitung di board; `sw.*` di state
+Aturan Vixion (GPIO3 = lampu jauh): saat semua lampu mati **atau** lampu Dekat
+menyala, tekan GPIO3 = pulsa jok 1 detik, tahan ≥ 600 ms = starter. Lampu Kota
+dan Dekat tidak terpengaruh. Perilaku lampu jauh saat hanya Kota menyala masih
+sementara dan akan dibenahi. Semua timing dihitung di board; `sw.*` di state
 melaporkan switch, `out.*` melaporkan relay.
 
 ## Jendela WiFi

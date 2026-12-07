@@ -86,7 +86,9 @@ void netStart() {
   lastMqttAttempt = millis();
 
   WiFi.mode(WIFI_STA);
-  WiFi.setSleep(true);
+  // Modem sleep membuat paket MQTT masuk bisa tertunda beberapa detik.
+  // Radio hanya hidup 10 menit, jadi matikan sleep demi respons kendali.
+  WiFi.setSleep(false);
   WiFi.setTxPower(WIFI_TX_POWER);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
 

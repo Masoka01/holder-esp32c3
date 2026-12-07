@@ -167,7 +167,7 @@ export default function ConfigForm({
             const errorId = `${inputId}-error`;
             const isVixionHold =
               variant === "vixion" && field.key === "holdStarterMs";
-            const label = isVixionHold ? "Tahan Pass beam (starter)" : field.label;
+            const label = isVixionHold ? "Tahan tombol jauh (starter)" : field.label;
             const hint = isVixionHold ? "jok < ini · starter ≥ ini" : field.hint;
             return (
               <div key={field.key} className="space-y-1.5">

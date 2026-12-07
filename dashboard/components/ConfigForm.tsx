@@ -28,7 +28,6 @@ type BoolValues = Record<"highOverrideBeam" | "jokBlockDuringStarter", boolean>;
 
 function toForm(config: DeviceConfig): FormValues {
   return {
-    debounceMs: String(config.debounceMs),
     holdStarterMs: String(config.holdStarterMs),
     starterCooldownMs: String(config.starterCooldownMs),
     blinkMs: String(config.blinkMs),
@@ -142,7 +141,7 @@ export default function ConfigForm({ config, disabled, onSave }: ConfigFormProps
       </div>
 
       <form className="mt-4 space-y-4" onSubmit={handleSubmit} noValidate>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {NUMERIC_FIELDS.map((field) => {
             const error = errors[field.key];
             const inputId = `cfg-${field.key}`;
@@ -186,6 +185,10 @@ export default function ConfigForm({ config, disabled, onSave }: ConfigFormProps
             );
           })}
         </div>
+
+        <p className="text-[11px] text-mute/70">
+          Debounce input tetap 30 ms dan tidak dapat diubah.
+        </p>
 
         <div className="space-y-2 border-t border-line pt-4">
           {BOOLEAN_FIELDS.map((field) => {
@@ -249,7 +252,7 @@ export default function ConfigForm({ config, disabled, onSave }: ConfigFormProps
             </p>
           ) : (
             <p className="text-[11px] text-mute/70">
-              Default firmware: 30 / 500 / 1500 / 120 ms.
+              Default firmware: 500 / 1500 / 120 ms; debounce 30 ms tetap.
             </p>
           )}
         </div>

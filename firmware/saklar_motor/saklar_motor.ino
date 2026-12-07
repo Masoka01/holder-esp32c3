@@ -9,7 +9,7 @@
 //
 //  Kendali jarak jauh lewat MQTT (TLS ke broker EMQX):
 //    - state / config / status (retained)
-//    - config/set untuk mengubah 6 field setelan
+//    - config/set untuk mengubah 5 field setelan
 //    - cmd hanya untuk mode lampu 0..2
 //  Starter, relay, dan pin TIDAK bisa diubah lewat MQTT.
 //
@@ -23,12 +23,11 @@
 //  ------------------------------------------------------------------
 //
 //  Pemetaan pin — lihat src/Pins.h
-//    INPUT        : Fuel 0 | High 1 | Beam 8
-//    OUTPUT relay : Kota 3 | Dekat 4 | Jauh 5 | Jok 6 | Starter 7
+//    INPUT        : Fuel 0 | High 1 | Beam 3
+//    OUTPUT relay : Kota 4 | Dekat 5 | Jauh 6 | Jok 7 | Starter 10
 //
-//  GPIO8 strapping: tombol Beam jangan ditahan saat board dinyalakan.
-//  Di board SuperMini, GPIO8 juga LED onboard — pull-up input dapat
-//  membuat LED menyala redup; itu diterima.
+//  GPIO2/8/9 dilewati (8/9 strapping; GPIO8 juga LED onboard).
+//  GPIO18/19 dipakai USB, GPIO20/21 UART.
 //
 //  Board: esp32:esp32:esp32c3  (CDCOnBoot=cdc)
 // ============================================================
@@ -173,7 +172,7 @@ void bacaTombol(Tombol &t) {
     t.lastChange = millis();
   }
 
-  if ((millis() - t.lastChange) > S.debounceMs && r != t.stable) {
+  if ((millis() - t.lastChange) > DEBOUNCE_MS && r != t.stable) {
     t.stable = r;
     if (t.stable == LOW) t.pressedEdge = true;
     else                 t.releasedEdge = true;
@@ -301,9 +300,9 @@ void handleConfigSet(const uint8_t *payload, unsigned int length) {
   }
 
   Serial.printf(
-      "[MQTT] config rid=\"%s\" debounce=%u hold=%u cooldown=%u blink=%u "
+      "[MQTT] config rid=\"%s\" hold=%u cooldown=%u blink=%u "
       "highOvr=%d jokBlock=%d\n",
-      rid, (unsigned)S.debounceMs, (unsigned)S.holdStarterMs,
+      rid, (unsigned)S.holdStarterMs,
       (unsigned)S.starterCooldownMs, (unsigned)S.blinkMs,
       (int)S.highOverrideBeam, (int)S.jokBlockDuringStarter);
 }
@@ -363,8 +362,8 @@ void setup() {
   Serial.println(F("  SAKLAR MOTOR MQTT - ESP32-C3"));
   Serial.printf("  dev=%s broker=%s:%d tls=%s\n", DEVICE_ID, MQTT_HOST,
                 MQTT_PORT, MQTT_TLS_INSECURE ? "insecure" : "ca");
-  Serial.println(F("  Fuel 0 | High 1 | Beam 8"));
-  Serial.println(F("  Relay 3/4/5/6/7 (Kota/Dekat/Jauh/Jok/Starter)"));
+  Serial.println(F("  Fuel 0 | High 1 | Beam 3"));
+  Serial.println(F("  Relay 4/5/6/7/10 (Kota/Dekat/Jauh/Jok/Starter)"));
   Serial.printf("  Relay mode: %s\n",
                 RELAY_ACTIVE_LOW ? "ACTIVE-LOW" : "ACTIVE-HIGH");
   Serial.println(F("=============================="));

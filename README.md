@@ -31,7 +31,7 @@ motor-iot/
 | Topik | Arah | Retained | Isi |
 | --- | --- | --- | --- |
 | `ninja/<id>/state` | board → semua | ya | uptime, RSSI, mode, input, output |
-| `ninja/<id>/config` | board → semua | ya | 6 setelan aktif |
+| `ninja/<id>/config` | board → semua | ya | 5 setelan aktif + debounce tetap 30 ms |
 | `ninja/<id>/config/set` | dashboard → board | tidak | setelan parsial + `rid` |
 | `ninja/<id>/ack` | board → dashboard | tidak | hasil simpan setelan |
 | `ninja/<id>/cmd` | dashboard → board | tidak | hanya `{"cmd":"mode","value":0..2}` |
@@ -78,7 +78,7 @@ Yang berubah dari `saklar_motor` versi web:
 - state dikirim saat berubah + heartbeat 10 s
 - setelan tetap di NVS dan langsung dipakai
 - starter **tidak** bisa dikendalikan dari MQTT
-- pin map sama: Fuel 0, High 1, Beam 8, relay 3/4/5/6/7; GPIO2 dilewati
+- pin map: Fuel 0, High 1, Beam 3, relay 4/5/6/7/10; GPIO2/8/9 dilewati
 
 ## 3. Dashboard
 

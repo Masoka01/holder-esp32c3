@@ -30,7 +30,6 @@ export interface DeviceState {
 
 export interface DeviceConfig {
   v: number;
-  debounceMs: number;
   holdStarterMs: number;
   starterCooldownMs: number;
   blinkMs: number;
@@ -40,7 +39,6 @@ export interface DeviceConfig {
 
 export const DEFAULT_CONFIG: DeviceConfig = {
   v: 1,
-  debounceMs: 30,
   holdStarterMs: 500,
   starterCooldownMs: 1500,
   blinkMs: 120,
@@ -72,22 +70,11 @@ export interface NumericFieldSpec {
 }
 
 export type NumericConfigKey =
-  | "debounceMs"
   | "holdStarterMs"
   | "starterCooldownMs"
   | "blinkMs";
 
 export const NUMERIC_FIELDS: NumericFieldSpec[] = [
-  {
-    key: "debounceMs",
-    label: "Debounce input",
-    unit: "ms",
-    min: 10,
-    max: 200,
-    step: 5,
-    def: DEFAULT_CONFIG.debounceMs,
-    hint: "10–200 ms",
-  },
   {
     key: "holdStarterMs",
     label: "Tahan starter",
@@ -184,7 +171,6 @@ export function parseDeviceConfig(raw: unknown): DeviceConfig | null {
   const src = raw as Record<string, unknown>;
   const result: DeviceConfig = {
     v: asNumber(src.v, 1),
-    debounceMs: asNumber(src.debounceMs, DEFAULT_CONFIG.debounceMs),
     holdStarterMs: asNumber(src.holdStarterMs, DEFAULT_CONFIG.holdStarterMs),
     starterCooldownMs: asNumber(
       src.starterCooldownMs,

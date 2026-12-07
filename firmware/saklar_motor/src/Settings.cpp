@@ -6,7 +6,7 @@ namespace {
 
 constexpr const char *NVS_NAMESPACE   = "motor";
 constexpr uint32_t     SETTINGS_MAGIC = 0x4D4F5452UL;  // "MOTR"
-constexpr uint16_t     SETTINGS_VERSION = 1;
+constexpr uint16_t     SETTINGS_VERSION = 2;
 
 uint16_t clampU16(uint16_t value, uint16_t lo, uint16_t hi) {
   if (value < lo) return lo;
@@ -36,7 +36,6 @@ Settings settingsLoad() {
   }
 
   Settings s;
-  s.debounceMs        = prefs.getUShort("debounce", defaults.debounceMs);
   s.holdStarterMs     = prefs.getUShort("holdStart", defaults.holdStarterMs);
   s.starterCooldownMs = prefs.getUShort("startCool", defaults.starterCooldownMs);
   s.blinkMs           = prefs.getUShort("blink", defaults.blinkMs);
@@ -57,7 +56,6 @@ void settingsSave(const Settings &settings) {
 
   prefs.putUInt("magic", SETTINGS_MAGIC);
   prefs.putUShort("ver", SETTINGS_VERSION);
-  prefs.putUShort("debounce", s.debounceMs);
   prefs.putUShort("holdStart", s.holdStarterMs);
   prefs.putUShort("startCool", s.starterCooldownMs);
   prefs.putUShort("blink", s.blinkMs);
@@ -67,7 +65,6 @@ void settingsSave(const Settings &settings) {
 }
 
 Settings sanitize(Settings s) {
-  s.debounceMs        = clampU16(s.debounceMs, MIN_DEBOUNCE_MS, MAX_DEBOUNCE_MS);
   s.holdStarterMs     = clampU16(s.holdStarterMs, MIN_HOLD_STARTER_MS, MAX_HOLD_STARTER_MS);
   s.starterCooldownMs = clampU16(s.starterCooldownMs, MIN_STARTER_COOLDOWN_MS, MAX_STARTER_COOLDOWN_MS);
   s.blinkMs           = clampU16(s.blinkMs, MIN_BLINK_MS, MAX_BLINK_MS);

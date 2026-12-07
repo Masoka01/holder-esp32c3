@@ -75,13 +75,13 @@
 //  Batas dan nilai bawaan setelan.
 //  Semua angka dalam milidetik.
 // ------------------------------------------------------------
-constexpr uint16_t DEFAULT_DEBOUNCE_MS         = 30;
+// Debounce tetap; saklar mekanis motor tidak perlu diubah dari dashboard.
+constexpr uint16_t DEBOUNCE_MS = 30;
+
 constexpr uint16_t DEFAULT_HOLD_STARTER_MS     = 500;
 constexpr uint16_t DEFAULT_STARTER_COOLDOWN_MS = 1500;
 constexpr uint16_t DEFAULT_BLINK_MS            = 120;
 
-constexpr uint16_t MIN_DEBOUNCE_MS         = 10;
-constexpr uint16_t MAX_DEBOUNCE_MS         = 200;
 constexpr uint16_t MIN_HOLD_STARTER_MS     = 200;
 constexpr uint16_t MAX_HOLD_STARTER_MS     = 2000;
 constexpr uint16_t MIN_STARTER_COOLDOWN_MS = 0;
@@ -93,7 +93,6 @@ constexpr bool DEFAULT_HIGH_OVERRIDE_BEAM       = true;
 constexpr bool DEFAULT_JOK_BLOCK_DURING_STARTER = true;
 
 struct Settings {
-  uint16_t debounceMs        = DEFAULT_DEBOUNCE_MS;
   uint16_t holdStarterMs     = DEFAULT_HOLD_STARTER_MS;
   uint16_t starterCooldownMs = DEFAULT_STARTER_COOLDOWN_MS;
   uint16_t blinkMs           = DEFAULT_BLINK_MS;

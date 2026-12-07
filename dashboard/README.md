@@ -53,7 +53,7 @@ diserahkan ke browser lewat `GET /api/session` setelah login.
 | Topik | Arah | Isi |
 | --- | --- | --- |
 | `ninja/<id>/state` | retain → dashboard | `{v,up,rssi,mode,start,in,out}` |
-| `ninja/<id>/config` | retain → dashboard | `{v,debounceMs,holdStarterMs,starterCooldownMs,blinkMs,highOverrideBeam,jokBlockDuringStarter}` |
+| `ninja/<id>/config` | retain → dashboard | `{v,holdStarterMs,starterCooldownMs,blinkMs,highOverrideBeam,jokBlockDuringStarter}` |
 | `ninja/<id>/status` | retain → dashboard | `online` / `offline` (LWT) |
 | `ninja/<id>/config/set` | dashboard → perangkat | config parsial + `rid` |
 | `ninja/<id>/ack` | perangkat → dashboard | `{rid, ok, config?}` atau `{rid, ok:false, error}` |

@@ -11,7 +11,6 @@ namespace {
 
 void fillConfigObject(JsonObject obj, const Settings &s) {
   obj["v"] = 1;
-  obj["debounceMs"]        = s.debounceMs;
   obj["holdStarterMs"]     = s.holdStarterMs;
   obj["starterCooldownMs"] = s.starterCooldownMs;
   obj["blinkMs"]           = s.blinkMs;
@@ -149,7 +148,6 @@ bool protocolParseConfigPatch(const char *payload, size_t len, Settings &s,
   JsonObjectConst root = doc.as<JsonObjectConst>();
   copyRid(root, rid, ridSize);
 
-  if (!readU16(root, "debounceMs", s.debounceMs, error, errorSize)) return false;
   if (!readU16(root, "holdStarterMs", s.holdStarterMs, error, errorSize)) return false;
   if (!readU16(root, "starterCooldownMs", s.starterCooldownMs, error, errorSize)) return false;
   if (!readU16(root, "blinkMs", s.blinkMs, error, errorSize)) return false;

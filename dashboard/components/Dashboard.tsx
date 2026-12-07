@@ -12,7 +12,6 @@ import WifiCard from "./WifiCard";
 import ConfigForm, { type SaveResult } from "./ConfigForm";
 import EventLog from "./EventLog";
 import OfflineBanner from "./OfflineBanner";
-import ServiceWorker from "./ServiceWorker";
 import Toasts from "./Toasts";
 
 type AuthState = "checking" | "login" | "ready";
@@ -363,7 +362,6 @@ export default function Dashboard() {
       </div>
 
       <Toasts toasts={toasts} onDismiss={dismissToast} />
-      <ServiceWorker />
     </main>
   );
 }

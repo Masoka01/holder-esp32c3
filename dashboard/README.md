@@ -1,4 +1,4 @@
-# Ninja Controller — Dashboard
+# Vega Controller — Dashboard
 
 Dashboard web untuk memantau aksesori motor dan mengubah mode lampu serta
 setelan waktu pada perangkat **ESP32-C3** lewat broker MQTT. Starter, jok, dan
@@ -37,7 +37,7 @@ npm start          # jalankan hasil build
 
 | Variabel | Keterangan |
 | --- | --- |
-| `DEVICE_ID` | ID perangkat untuk topik `ninja/<id>/...` (default `esp32`) |
+| `DEVICE_ID` | ID perangkat untuk topik `vega/<id>/...` (default `esp32`) |
 | `MQTT_HOST`, `MQTT_PORT` | Broker TLS untuk koneksi server (`mqtts://`) |
 | `MQTT_WSS_URL` | URL WSS yang dipakai browser |
 | `MQTT_READ_USER/PASS` | Kredensial read-only, dikirim ke browser setelah login |
@@ -52,15 +52,20 @@ diserahkan ke browser lewat `GET /api/session` setelah login.
 
 | Topik | Arah | Isi |
 | --- | --- | --- |
-| `ninja/<id>/state` | retain → dashboard | `{v,up,rssi,mode,start,in,out}` |
-| `ninja/<id>/config` | retain → dashboard | `{v,holdStarterMs,starterCooldownMs,blinkMs,highOverrideBeam,jokBlockDuringStarter}` |
-| `ninja/<id>/status` | retain → dashboard | `online` / `offline` (LWT) |
-| `ninja/<id>/config/set` | dashboard → perangkat | config parsial + `rid` |
-| `ninja/<id>/ack` | perangkat → dashboard | `{rid, ok, config?}` atau `{rid, ok:false, error}` |
-| `ninja/<id>/cmd` | dashboard → perangkat | `{cmd:"mode", value:0|1|2}` |
+| `vega/<id>/state` | retain → dashboard | `{v,up,rssi,mode,start,wifiS,in,out}` |
+| `vega/<id>/config` | retain → dashboard | `{v,holdStarterMs,starterCooldownMs,blinkMs,highOverrideBeam,jokBlockDuringStarter}` |
+| `vega/<id>/status` | retain → dashboard | `online` / `offline` (LWT) |
+| `vega/<id>/config/set` | dashboard → perangkat | config parsial + `rid` |
+| `vega/<id>/ack` | perangkat → dashboard | `{rid, ok, config?}` atau `{rid, ok:false, error}` |
+| `vega/<id>/cmd` | dashboard → perangkat | `{cmd:"mode", value:0|1|2}` atau `{cmd:"wifi", value:0..60}` |
 
-Perintah `mode`: `0` = MATI, `1` = KOTA, `2` = KOTA + DEKAT. Tidak ada kendali
-starter/relay langsung dari dashboard.
+Perintah `mode`: `0` = MATI, `1` = KOTA, `2` = KOTA + DEKAT. Perintah `wifi`:
+`value` adalah detik perpanjangan (`10` = +10 menit), `0` = matikan radio.
+Tidak ada kendali starter/relay langsung dari dashboard.
+
+`state.wifiS` berisi sisa detik jendela WiFi (`0` = radio mati). Firmware lama
+yang belum mengirim field ini tetap didukung; kartu WiFi menampilkan
+"Menunggu data".
 
 ## Arsitektur keamanan
 
@@ -80,6 +85,8 @@ starter/relay langsung dari dashboard.
 
 - Login kata sandi dengan status error tanpa membocorkan detail server.
 - Header: status broker vs perangkat, terakhir terlihat, uptime, bar RSSI, mode lampu.
+- Kartu WiFi: hitung mundur `mm:ss` dari `state.wifiS`, tombol +10 menit dan
+  Matikan (dinonaktifkan saat broker/perangkat offline).
 - Panel langsung: 3 input (Fuel/High/Beam), 5 output (Kota/Dekat/Jauh/Jok/Starter).
 - Pemilih mode optimistis, dinonaktifkan selagi perintah dikirim.
 - Form konfigurasi dengan validasi rentang yang sama seperti firmware, ack, dan
@@ -88,3 +95,15 @@ starter/relay langsung dari dashboard.
 - Banner membedakan **broker terputus** dari **perangkat offline**; kontrol
   dinonaktifkan namun tata letak tetap stabil.
 - Target sentuh ≥44 px, fokus terlihat, `prefers-reduced-motion` dihormati.
+
+## PWA
+
+- `app/manifest.ts` + ikon di `public/icons/` (192, 512, maskable 512) dan
+  `public/apple-touch-icon.png`.
+- `public/sw.js` menyimpan shell (manifest + ikon) saat install, lalu memakai
+  strategi network-first untuk `GET` same-origin. `/api/*` dan non-GET tidak
+  pernah di-cache.
+- Service worker hanya didaftarkan pada build produksi lewat
+  `components/ServiceWorker.tsx`.
+- Tombol "Pasang app" muncul hanya saat `beforeinstallprompt` tersedia dan
+  disembunyikan di iOS.

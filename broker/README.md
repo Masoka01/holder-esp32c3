@@ -22,14 +22,14 @@ Broker tidak bisa di-host di Vercel (function serverless, koneksi diputus
 
 ## 2. Buat 3 user (menu Authentication)
 
-| Username | Password | Dipakai oleh | Hak topik (`ninja/esp32/...`) |
+| Username | Password | Dipakai oleh | Hak topik (`vega/esp32/...`) |
 | --- | --- | --- | --- |
 | `dev` | acak, kuat | firmware ESP32 | publish `state`, `config`, `status`, `ack`; subscribe `config/set`, `cmd` |
 | `webro` | acak, kuat | dashboard (browser) | subscribe `state`, `config`, `status` saja |
 | `webrw` | acak, kuat | `/api/cmd` di Vercel | publish `config/set`, `cmd` saja |
 
 Di menu **Authorization / ACL**, tambahkan rule per user (topic filter
-`ninja/esp32/#` dengan action publish/subscribe sesuai tabel). Kalau deployment
+`vega/esp32/#` dengan action publish/subscribe sesuai tabel). Kalau deployment
 Serverless tidak menampilkan editor ACL, tetap pakai 3 user terpisah — kredensial
 read-only tidak bisa menulis, dan kredensial write tidak pernah dikirim ke
 browser.
@@ -48,7 +48,7 @@ server tidak diverifikasi). Untuk verifikasi penuh:
 
 ```bash
 mosquitto_sub -h <host> -p 8883 --cafile <ca.pem> \
-  -u webro -P '<pass>' -t 'ninja/esp32/#' -v
+  -u webro -P '<pass>' -t 'vega/esp32/#' -v
 ```
 
 Atau pakai **MQTTX** (GUI) dengan MQTT 3.1.1, TLS aktif, port 8883.

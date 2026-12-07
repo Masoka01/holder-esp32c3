@@ -16,7 +16,7 @@ export interface Topics {
 }
 
 export function topicsFor(deviceId: string): Topics {
-  const base = `ninja/${deviceId}`;
+  const base = `vega/${deviceId}`;
   return {
     base,
     state: `${base}/state`,

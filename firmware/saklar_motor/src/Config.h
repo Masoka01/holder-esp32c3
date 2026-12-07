@@ -10,7 +10,7 @@
 //  Identitas perangkat + topik MQTT
 // ------------------------------------------------------------
 #define DEVICE_ID "esp32"
-#define TOPIC_PREFIX "ninja/" DEVICE_ID
+#define TOPIC_PREFIX "vega/" DEVICE_ID
 
 #define TOPIC_STATE      TOPIC_PREFIX "/state"
 #define TOPIC_CONFIG     TOPIC_PREFIX "/config"
@@ -65,6 +65,13 @@
 #define MQTT_SOCKET_TIMEOUT_S 2
 #define MQTT_BUFFER_SIZE      768
 #define WIFI_TX_POWER         WIFI_POWER_8_5dBm
+
+// ------------------------------------------------------------
+//  Jendela WiFi: radio menyala N menit sejak boot, bisa
+//  diperpanjang dari dashboard selama radio masih menyala.
+// ------------------------------------------------------------
+constexpr uint32_t WIFI_WINDOW_MS       = 10UL * 60UL * 1000UL;
+constexpr int      WIFI_EXTEND_MAX_MIN  = 60;
 
 // ------------------------------------------------------------
 //  Serial

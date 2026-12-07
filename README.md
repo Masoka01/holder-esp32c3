@@ -1,8 +1,9 @@
-# motor-iot — kontrol saklar motor lewat MQTT
+# Vega Controller — saklar motor lewat MQTT
 
-Dashboard web di Vercel, broker MQTT di EMQX Serverless, ESP32-C3 hanya
-mengerjakan logika relay + kirim status. Board **tidak** menyalakan soft-AP atau HTTP server,
-jadi tidak panas seperti versi web-on-device.
+Dashboard web (juga bisa dipasang sebagai app PWA) di Vercel, broker MQTT di
+EMQX Serverless, ESP32-C3 hanya mengerjakan logika relay + kirim status. Board
+**tidak** menyalakan soft-AP atau HTTP server, dan radio WiFi hanya hidup
+**10 menit** setelah boot (bisa diperpanjang dari dashboard) supaya tidak panas.
 
 ```
 HP / browser ──HTTPS──> Vercel (Next.js)
@@ -30,12 +31,12 @@ motor-iot/
 
 | Topik | Arah | Retained | Isi |
 | --- | --- | --- | --- |
-| `ninja/<id>/state` | board → semua | ya | uptime, RSSI, mode, input, output |
-| `ninja/<id>/config` | board → semua | ya | 5 setelan aktif + debounce tetap 30 ms |
-| `ninja/<id>/config/set` | dashboard → board | tidak | setelan parsial + `rid` |
-| `ninja/<id>/ack` | board → dashboard | tidak | hasil simpan setelan |
-| `ninja/<id>/cmd` | dashboard → board | tidak | hanya `{"cmd":"mode","value":0..2}` |
-| `ninja/<id>/status` | board → semua | ya | `online` / `offline` (LWT) |
+| `vega/<id>/state` | board → semua | ya | uptime, RSSI, sisa WiFi, mode, input, output |
+| `vega/<id>/config` | board → semua | ya | 5 setelan aktif (debounce tetap 30 ms) |
+| `vega/<id>/config/set` | dashboard → board | tidak | setelan parsial + `rid` |
+| `vega/<id>/ack` | board → dashboard | tidak | hasil simpan setelan |
+| `vega/<id>/cmd` | dashboard → board | tidak | `{"cmd":"mode","value":0..2}` atau `{"cmd":"wifi","value":0..60}` |
+| `vega/<id>/status` | board → semua | ya | `online` / `offline` (LWT) |
 
 `<id>` default `esp32` (`DEVICE_ID` di dashboard, `DEVICE_ID` di `Config.h`).
 
@@ -78,7 +79,19 @@ Yang berubah dari `saklar_motor` versi web:
 - state dikirim saat berubah + heartbeat 10 s
 - setelan tetap di NVS dan langsung dipakai
 - starter **tidak** bisa dikendalikan dari MQTT
+- radio WiFi otomatis mati 10 menit setelah boot (lihat bagian Jendela WiFi)
 - pin map: Fuel 0, High 1, Beam 3, relay 4/5/6/7/10; GPIO2/8/9 dilewati
+
+## Jendela WiFi
+
+Board menyalakan WiFi selama **10 menit** sejak boot. Setelah itu firmware
+mempublish `status=offline`, memutus MQTT, lalu mematikan radio — logika relay
+tetap jalan. Tujuan: board di motor tidak terus memancar dan panas.
+
+Selama masih tersambung, dashboard bisa memperpanjang lewat tombol **+10 mnt**
+(`{"cmd":"wifi","value":N}`, N = 1–60 menit dihitung dari sekarang) atau
+**Matikan** (`value:0`). Kalau radio sudah mati, satu-satunya cara menghidupkan
+lagi adalah reboot board / siklus daya.
 
 ## 3. Dashboard
 
@@ -90,8 +103,9 @@ npm install
 npm run dev      # http://localhost:3000
 ```
 
-Deploy ke Vercel: import repo/folder `dashboard/`, lalu isi env yang sama di
-Project Settings. `DASH_PASSWORD` adalah gerbang login; `DASH_SECRET` string acak
+Deploy ke Vercel: import folder `dashboard/` (Root Directory = `dashboard`),
+lalu isi env yang sama di Project Settings. Dashboard bisa dipasang sebagai
+aplikasi (PWA) dari menu browser: "Add to Home Screen" / "Install app". `DASH_PASSWORD` adalah gerbang login; `DASH_SECRET` string acak
 panjang (mis. `openssl rand -hex 32`).
 
 Kredensial:
@@ -110,8 +124,8 @@ Kredensial:
 ## 5. Panas & daya
 
 Penyebab panas versi lama: soft-AP + HTTP server + TX 19,5 dBm terus-menerus.
-Sekarang radio STA dengan modem-sleep, publish 10 s, TX 8,5 dBm. Board tetap
-hangat wajar (±35–45 °C); kalau masih sangat panas, cek LDO 5 V→3,3 V dan coil
+Sekarang radio STA dengan modem-sleep, publish 10 s, TX 8,5 dBm, dan radio
+**mati total** setelah jendela 10 menit. Board tetap hangat wajar (±35–45 °C); kalau masih sangat panas, cek LDO 5 V→3,3 V dan coil
 relay (lihat catatan di `saklar_motor/README` lama / diskusi hardware).
 
 ## 6. Troubleshooting
@@ -122,6 +136,7 @@ relay (lihat catatan di `saklar_motor/README` lama / diskusi hardware).
 | `[MQTT] connect gagal rc=-2` | host/port, TLS, user `dev` |
 | `rc=4` / `rc=5` | username/password atau ACL |
 | Dashboard "broker terputus" | `MQTT_WSS_URL` harus `wss://...:8084/mqtt` |
-| Dashboard "device offline" | board mati / WiFi / `status` retained |
+| Dashboard "device offline" | board mati, WiFi mati (jendela habis), atau `status` retained |
+| WiFi mati sendiri setelah 10 menit | normal — tekan `+10 mnt` sebelum habis atau reboot board |
 | Setelan tidak berubah | cek ack di event log; range di-clamp |
 | Board reset saat starter | suplai 5 V/3,3 V drop — kapasitor + buck lebih besar |

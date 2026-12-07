@@ -18,6 +18,7 @@ char clientId[32];
 NetMessageHandler handler = nullptr;
 
 bool     justConnected   = false;
+bool     radioOn         = true;
 bool     wifiWasUp       = false;
 bool     mqttWasUp       = false;
 uint32_t lastWifiAttempt = 0;
@@ -31,7 +32,7 @@ void onPubSubMessage(char *topic, uint8_t *payload, unsigned int length) {
 
 void makeClientId() {
   const uint32_t chip = (uint32_t)ESP.getEfuseMac();
-  snprintf(clientId, sizeof(clientId), "ninja-%s-%08lx", DEVICE_ID,
+  snprintf(clientId, sizeof(clientId), "vega-%s-%08lx", DEVICE_ID,
            (unsigned long)chip);
 }
 
@@ -61,11 +62,6 @@ bool tryConnectMqtt() {
 void netBegin() {
   makeClientId();
 
-  WiFi.mode(WIFI_STA);
-  WiFi.setSleep(true);
-  WiFi.setTxPower(WIFI_TX_POWER);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setBufferSize(MQTT_BUFFER_SIZE);
   mqtt.setSocketTimeout(MQTT_SOCKET_TIMEOUT_S);
@@ -77,13 +73,48 @@ void netBegin() {
   tlsClient.setCACert(MQTT_CA_PEM);
 #endif
 
+  netStart();
+}
+
+void netStart() {
+  radioOn = true;
+
+  // Reset state reconnect internal supaya langsung mencoba.
+  wifiWasUp       = false;
+  mqttWasUp       = false;
   lastWifiAttempt = millis();
   lastMqttAttempt = millis();
+
+  WiFi.mode(WIFI_STA);
+  WiFi.setSleep(true);
+  WiFi.setTxPower(WIFI_TX_POWER);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
 
   Serial.printf("[NET] wifi mulai ssid=%s\n", WIFI_SSID);
 }
 
+void netStop() {
+  if (mqtt.connected()) {
+    mqtt.publish(TOPIC_STATUS, "offline", true);
+    mqtt.disconnect();
+  }
+
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_OFF);
+
+  radioOn = false;
+  wifiWasUp = false;
+  mqttWasUp = false;
+  justConnected = false;
+}
+
+bool netRadioOn() {
+  return radioOn;
+}
+
 void netLoop(uint32_t nowMs, bool allowConnect) {
+  if (!radioOn) return;
+
   if (WiFi.status() != WL_CONNECTED) {
     if (wifiWasUp) {
       wifiWasUp = false;

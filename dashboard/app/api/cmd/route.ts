@@ -1,7 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth";
 import { BOOLEAN_FIELDS, NUMERIC_FIELDS } from "@/lib/device";
-import { publishConfig, publishMode, type WriteAuth } from "@/lib/mqtt-server";
+import {
+  publishConfig,
+  publishMode,
+  publishWifi,
+  type WriteAuth,
+} from "@/lib/mqtt-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,12 +51,26 @@ export async function POST(request: NextRequest) {
   try {
     if (type === "cmd") {
       const { cmd, value } = body as { cmd?: unknown; value?: unknown };
-      if (cmd !== "mode") return badRequest("Perintah tidak didukung");
-      if (value !== 0 && value !== 1 && value !== 2) {
-        return badRequest("Nilai mode harus 0, 1, atau 2");
+      if (cmd === "mode") {
+        if (value !== 0 && value !== 1 && value !== 2) {
+          return badRequest("Nilai mode harus 0, 1, atau 2");
+        }
+        const result = await publishMode(value, auth);
+        return NextResponse.json({ ok: true, rid: result.rid, ack: null });
       }
-      const result = await publishMode(value, auth);
-      return NextResponse.json({ ok: true, rid: result.rid, ack: null });
+      if (cmd === "wifi") {
+        if (
+          typeof value !== "number" ||
+          !Number.isInteger(value) ||
+          value < 0 ||
+          value > 60
+        ) {
+          return badRequest("Nilai WiFi harus bilangan bulat 0–60");
+        }
+        const result = await publishWifi(value, auth);
+        return NextResponse.json({ ok: true, rid: result.rid, ack: null });
+      }
+      return badRequest("Perintah tidak didukung");
     }
 
     if (type === "config") {

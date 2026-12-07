@@ -51,7 +51,7 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
           </span>
           <div>
             <p className="eyebrow">Kontrol Aksesori</p>
-            <h1 className="text-lg font-semibold tracking-tight">Ninja Controller</h1>
+            <h1 className="text-lg font-semibold tracking-tight">Vega Controller</h1>
           </div>
         </div>
 

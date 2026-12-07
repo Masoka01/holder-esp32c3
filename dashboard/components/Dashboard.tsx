@@ -8,9 +8,11 @@ import { useMqttDevice, type MqttInfo } from "@/lib/use-mqtt-device";
 import Header from "./Header";
 import LoginScreen from "./LoginScreen";
 import LivePanel from "./LivePanel";
+import WifiCard from "./WifiCard";
 import ConfigForm, { type SaveResult } from "./ConfigForm";
 import EventLog from "./EventLog";
 import OfflineBanner from "./OfflineBanner";
+import ServiceWorker from "./ServiceWorker";
 import Toasts from "./Toasts";
 
 type AuthState = "checking" | "login" | "ready";
@@ -78,6 +80,7 @@ export default function Dashboard() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [sendingMode, setSendingMode] = useState<ModeValue | null>(null);
   const [optimisticMode, setOptimisticMode] = useState<ModeValue | null>(null);
+  const [sendingWifi, setSendingWifi] = useState<0 | 10 | null>(null);
   const [now, setNow] = useState<number>(() => Date.now());
   const toastTimers = useRef<Map<string, number>>(new Map());
 
@@ -222,6 +225,7 @@ export default function Dashboard() {
     setToasts([]);
     setSendingMode(null);
     setOptimisticMode(null);
+    setSendingWifi(null);
   }
 
   const handleMode = useCallback(
@@ -242,6 +246,29 @@ export default function Dashboard() {
       setSendingMode(null);
     },
     [canControl, sendingMode, addEvent, pushToast],
+  );
+
+  const handleWifi = useCallback(
+    async (value: 0 | 10) => {
+      if (!canControl || sendingWifi !== null) return;
+      setSendingWifi(value);
+      addEvent("info", value === 0 ? "Perintah WiFi → mati" : "Perintah WiFi → +10 menit");
+      const result = await postCmd({ type: "cmd", cmd: "wifi", value });
+      if (result.ok) {
+        addEvent(
+          "ok",
+          value === 0
+            ? "WiFi dimatikan (perintah terkirim)"
+            : "Jendela WiFi diperpanjang 10 menit",
+        );
+        pushToast("ok", value === 0 ? "WiFi dimatikan" : "WiFi diperpanjang 10 menit");
+      } else {
+        addEvent("bad", `Perintah WiFi gagal: ${result.error}`);
+        pushToast("bad", result.error);
+      }
+      setSendingWifi(null);
+    },
+    [canControl, sendingWifi, addEvent, pushToast],
   );
 
   const handleSaveConfig = useCallback(
@@ -309,6 +336,12 @@ export default function Dashboard() {
 
         <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="space-y-3">
+            <WifiCard
+              state={device.state}
+              disabled={!canControl}
+              pending={sendingWifi}
+              onWifi={handleWifi}
+            />
             <LivePanel
               state={device.state}
               mode={mode}
@@ -327,14 +360,10 @@ export default function Dashboard() {
             <EventLog events={events} onClear={() => setEvents([])} />
           </div>
         </div>
-
-        <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-[10px] text-mute/70">
-          <span>Dashboard internal · MQTT over WSS · kredensial tulis tetap di server</span>
-          <span className="font-mono">ninja/{deviceId}</span>
-        </footer>
       </div>
 
       <Toasts toasts={toasts} onDismiss={dismissToast} />
+      <ServiceWorker />
     </main>
   );
 }

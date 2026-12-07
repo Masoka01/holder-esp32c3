@@ -86,6 +86,7 @@ size_t protocolBuildState(char *out, size_t outSize, const StateSnapshot &s) {
   doc["v"]     = 1;
   doc["up"]    = s.up;
   doc["rssi"]  = s.rssi;
+  doc["wifiS"] = s.wifiSec;
   doc["mode"]  = s.mode;
   doc["start"] = s.start ? 1 : 0;
 
@@ -158,21 +159,32 @@ bool protocolParseConfigPatch(const char *payload, size_t len, Settings &s,
   return true;
 }
 
-bool protocolParseCmd(const char *payload, size_t len, int &modeValue) {
+bool protocolParseCmd(const char *payload, size_t len, char *cmd, size_t cmdSize,
+                      int &value) {
   JsonDocument doc;
   if (deserializeJson(doc, payload, len)) return false;
   if (!doc.is<JsonObjectConst>()) return false;
 
   JsonObjectConst root = doc.as<JsonObjectConst>();
-  const char *cmd = root["cmd"].as<const char *>();
-  if (cmd == nullptr || strcmp(cmd, "mode") != 0) return false;
+  const char *name = root["cmd"].as<const char *>();
+  if (name == nullptr) return false;
 
-  JsonVariantConst value = root["value"];
-  if (!value.is<int>()) return false;
+  JsonVariantConst v = root["value"];
+  if (!v.is<int>()) return false;
 
-  const int mode = value.as<int>();
-  if (mode < 0 || mode > 2) return false;
+  const int val = v.as<int>();
 
-  modeValue = mode;
+  if (strcmp(name, "mode") == 0) {
+    if (val < 0 || val > 2) return false;
+  } else if (strcmp(name, "wifi") == 0) {
+    if (val < 0 || val > WIFI_EXTEND_MAX_MIN) return false;
+  } else {
+    return false;  // perintah lain diabaikan
+  }
+
+  if (cmd != nullptr && cmdSize > 0) {
+    snprintf(cmd, cmdSize, "%s", name);
+  }
+  value = val;
   return true;
 }

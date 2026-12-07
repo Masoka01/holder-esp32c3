@@ -10,7 +10,7 @@
 //  Kendali jarak jauh lewat MQTT (TLS ke broker EMQX):
 //    - state / config / status (retained)
 //    - config/set untuk mengubah 5 field setelan
-//    - cmd hanya untuk mode lampu 0..2
+//    - cmd: mode lampu 0..2, atau jendela WiFi 0..60 menit
 //  Starter, relay, dan pin TIDAK bisa diubah lewat MQTT.
 //
 //  ------------------------------------------------------------------
@@ -92,6 +92,12 @@ unsigned long lastBlink = 0;
 // ------------------------------------------------------------
 unsigned long lastStatePublishMs   = 0;
 uint32_t      lastStateFingerprint = 0xFFFFFFFFUL;
+
+// ------------------------------------------------------------
+//  Jendela WiFi (radio) — bisa diperpanjang lewat cmd "wifi".
+// ------------------------------------------------------------
+uint32_t wifiUntil = 0;    // millis() saat jendela WiFi berakhir
+bool     wifiOn    = true; // radio WiFi sedang menyala
 
 // ============================================================
 //  Prototipe
@@ -197,6 +203,13 @@ void matikanStarter(const char *alasan) {
 void buildStateSnapshot(StateSnapshot &s) {
   s.up   = millis() / 1000;
   s.rssi = (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0;
+
+  s.wifiSec = 0;
+  if (wifiOn) {
+    const int32_t sisa = (int32_t)(wifiUntil - millis());
+    s.wifiSec = (sisa > 0) ? (uint32_t)sisa / 1000UL : 0;
+  }
+
   s.mode = (uint8_t)modeLampu;
   s.start = starterOn;
 
@@ -308,16 +321,38 @@ void handleConfigSet(const uint8_t *payload, unsigned int length) {
 }
 
 void handleCmd(const uint8_t *payload, unsigned int length) {
+  char cmd[8];
   int value = 0;
-  if (!protocolParseCmd((const char *)payload, length, value)) {
+  if (!protocolParseCmd((const char *)payload, length, cmd, sizeof(cmd),
+                        value)) {
     Serial.println(F("[MQTT] cmd ditolak"));
     return;
   }
 
-  modeLampu = value;
-  updateLampu();
-  publishStateNow();
-  Serial.printf("[MQTT] cmd mode=%d\n", value);
+  if (strcmp(cmd, "mode") == 0) {
+    modeLampu = value;
+    updateLampu();
+    publishStateNow();
+    Serial.printf("[MQTT] cmd mode=%d\n", value);
+    return;
+  }
+
+  if (strcmp(cmd, "wifi") == 0) {
+    if (value == 0) {
+      netStop();
+      wifiOn = false;
+      Serial.println(F("[MQTT] cmd wifi=0 -> radio dimatikan"));
+    } else {
+      wifiUntil = millis() + (uint32_t)value * 60000UL;
+      if (!wifiOn) {
+        netStart();
+        wifiOn = true;
+      }
+      publishStateNow();
+      Serial.printf("[MQTT] cmd wifi=%d menit\n", value);
+    }
+    return;
+  }
 }
 
 void onNetMessage(const char *topic, const uint8_t *payload,
@@ -366,10 +401,12 @@ void setup() {
   Serial.println(F("  Relay 4/5/6/7/10 (Kota/Dekat/Jauh/Jok/Starter)"));
   Serial.printf("  Relay mode: %s\n",
                 RELAY_ACTIVE_LOW ? "ACTIVE-LOW" : "ACTIVE-HIGH");
+  Serial.println(F("  WiFi window 10 menit (bisa diperpanjang 1..60)"));
   Serial.println(F("=============================="));
 
   netSetMessageHandler(onNetMessage);
   netBegin();
+  wifiUntil = millis() + WIFI_WINDOW_MS;
 }
 
 // ============================================================
@@ -379,16 +416,27 @@ void loop() {
   handleHighAndBeam();
 
   const uint32_t now = millis();
-  const bool allowConnect =
-      !(tbFuel.stable == LOW || tbBeam.stable == LOW || starterOn);
-  netLoop(now, allowConnect);
 
-  if (netTakeConnectedFlag()) {
-    publishConfig();
-    publishStateNow();
+  // Jendela WiFi habis: putuskan MQTT, matikan radio. Logika lokal tetap.
+  if (wifiOn && (int32_t)(now - wifiUntil) >= 0) {
+    netStop();
+    wifiOn = false;
+    Serial.println(F("[NET] wifi dimatikan (jendela 10 menit habis)"));
   }
 
-  publishStateIfNeeded();
+  // Saat radio off jangan sentuh WiFi/MQTT sama sekali.
+  if (wifiOn) {
+    const bool allowConnect =
+        !(tbFuel.stable == LOW || tbBeam.stable == LOW || starterOn);
+    netLoop(now, allowConnect);
+
+    if (netTakeConnectedFlag()) {
+      publishConfig();
+      publishStateNow();
+    }
+
+    publishStateIfNeeded();
+  }
 }
 
 // ------------------------------------------------------------

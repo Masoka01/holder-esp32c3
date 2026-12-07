@@ -214,3 +214,24 @@ export async function publishMode(
     client.end(true);
   }
 }
+
+/** Kirim perintah WiFi. `value` = detik perpanjangan, 0 = matikan radio. */
+export async function publishWifi(
+  value: number,
+  auth: WriteAuth,
+): Promise<PublishCmdResult> {
+  const topics = topicsFor(getDeviceId());
+  const client = await connectWrite(auth);
+
+  try {
+    const rid = randomUUID();
+    await publish(
+      client,
+      topics.cmd,
+      JSON.stringify({ cmd: "wifi", value }),
+    );
+    return { rid, ack: null };
+  } finally {
+    client.end(true);
+  }
+}

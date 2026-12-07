@@ -9,6 +9,7 @@
 struct StateSnapshot {
   uint32_t up   = 0;   // uptime detik
   int      rssi = 0;   // WiFi.RSSI()
+  uint32_t wifiSec = 0; // sisa detik jendela WiFi (0 = radio off)
   uint8_t  mode = 0;   // 0..2
   bool     start = false;
 
@@ -47,5 +48,7 @@ bool protocolParseConfigPatch(const char *payload, size_t len, Settings &s,
                               char *rid, size_t ridSize,
                               char *error, size_t errorSize);
 
-// Hanya menerima {"cmd":"mode","value":0|1|2}.
-bool protocolParseCmd(const char *payload, size_t len, int &modeValue);
+// Menerima {"cmd":"mode","value":0..2} atau {"cmd":"wifi","value":0..60}.
+// cmd diisi nama perintah; false untuk perintah/t nilai yang tidak dikenal.
+bool protocolParseCmd(const char *payload, size_t len, char *cmd, size_t cmdSize,
+                      int &value);

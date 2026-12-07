@@ -24,6 +24,8 @@ export interface DeviceState {
   rssi: number;
   mode: ModeValue;
   start: number;
+  /** Detik tersisa jendela WiFi; 0 = radio mati. Hilang di firmware lama. */
+  wifiS?: number;
   in: DeviceInputs;
   out: DeviceOutputs;
 }
@@ -150,6 +152,10 @@ export function parseDeviceState(raw: unknown): DeviceState | null {
     rssi: asNumber(src.rssi, -127),
     mode: asMode(src.mode),
     start: asNumber(src.start),
+    wifiS:
+      typeof src.wifiS === "number" && Number.isFinite(src.wifiS)
+        ? Math.max(0, Math.floor(src.wifiS))
+        : undefined,
     in: {
       fuel: asBit(input.fuel),
       high: asBit(input.high),

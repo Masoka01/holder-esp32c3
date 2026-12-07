@@ -9,6 +9,15 @@ using NetMessageHandler = void (*)(const char *topic, const uint8_t *payload,
 void netBegin();
 void netLoop(uint32_t nowMs, bool allowConnect);
 
+// Nyalakan STA lalu segera coba reconnect (reset state internal).
+void netStart();
+
+// Publish "offline" (retained), putuskan MQTT, lalu matikan radio.
+void netStop();
+
+// true selama radio WiFi menyala.
+bool netRadioOn();
+
 bool netMqttConnected();
 
 // true sekali setiap kali koneksi MQTT baru berhasil (publish config/state).

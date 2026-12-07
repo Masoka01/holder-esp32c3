@@ -5,6 +5,7 @@ import type { ConnStatus } from "@/lib/use-mqtt-device";
 import type { ModeValue } from "@/lib/device";
 import { cn, formatUptime, modeLabel, relativeTime, rssiBars } from "@/lib/format";
 import { BulbIcon, LogOutIcon, SignalIcon } from "./icons";
+import InstallPrompt from "./InstallPrompt";
 
 interface HeaderProps {
   deviceId: string;
@@ -124,7 +125,7 @@ export default function Header({
           </span>
           <div className="min-w-0">
             <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">
-              Ninja Controller
+              Vega Controller
             </h1>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-mute">
               <span className="inline-flex items-center gap-1.5">
@@ -134,21 +135,24 @@ export default function Header({
                 </span>
               </span>
               <span aria-hidden className="text-line">•</span>
-              <span className="truncate font-mono text-[11px] text-mute/90">ninja/{deviceId}</span>
+              <span className="truncate font-mono text-[11px] text-mute/90">{deviceId}</span>
             </div>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onLogout}
-          className="btn-ghost h-11 w-11 shrink-0 px-0 sm:w-auto sm:px-3"
-          aria-label="Keluar dari dashboard"
-          title="Keluar"
-        >
-          <LogOutIcon className="h-[18px] w-[18px]" />
-          <span className="hidden sm:inline">Keluar</span>
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <InstallPrompt />
+          <button
+            type="button"
+            onClick={onLogout}
+            className="btn-ghost h-11 w-11 shrink-0 px-0 sm:w-auto sm:px-3"
+            aria-label="Keluar dari dashboard"
+            title="Keluar"
+          >
+            <LogOutIcon className="h-[18px] w-[18px]" />
+            <span className="hidden sm:inline">Keluar</span>
+          </button>
+        </div>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">

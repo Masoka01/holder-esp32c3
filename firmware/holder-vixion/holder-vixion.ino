@@ -1,29 +1,33 @@
 // ============================================================
-//  saklar_motor — lampu + starter motor, ESP32-C3
+//  holder-vixion — lampu + jok + starter, ESP32-C3 (Vixion)
 //
-//  Menggantikan logika saklar lama:
-//    - Tombol Fuel   : tap = ganti mode lampu, hold = starter
-//    - Saklar High   : latching (ON = lampu jauh konstan)
-//    - Tombol Beam   : kedip jauh (saat mode 2 & High OFF)
-//                      atau buka jok (saat lampu dekat mati)
+//  Tiga input (sama seperti Ninja): Kota 0 | Dekat 1 | Jauh 3
+//  Dashboard hanya punya 3 tombol: Kota, Dekat, Jauh.
+//
+//  Aturan tombol Jauh (momentary, tekan-tahan):
+//    - Kota OFF & Dekat OFF : tahan < holdStarterMs = jok terbuka
+//                             tahan >= holdStarterMs = starter
+//    - Kota ON  & Dekat OFF : tahan = Dekat + Jauh nyala penuh
+//    - Dekat ON             : tahan = Jauh berkedip (gaya Ninja)
+//
+//  Kota & Dekat bisa dari saklar fisik (level) atau perintah dashboard
+//  (toggle). Dekat ON otomatis menyalakan Kota.
 //
 //  Kendali jarak jauh lewat MQTT (TLS ke broker EMQX):
 //    - state / config / status (retained)
-//    - config/set untuk mengubah 5 field setelan
-//    - cmd: mode lampu 0..2, atau jendela WiFi 0..60 menit
-//  Starter, relay, dan pin TIDAK bisa diubah lewat MQTT.
+//    - config/set untuk mengubah setelan
+//    - cmd: kota/dekat/jauh 0..1, mode 0..2 (kompat), wifi 0..60 menit
+//  Relay dan pin TIDAK bisa diubah lewat MQTT.
 //
 //  ------------------------------------------------------------------
 //  PENTING — ini board 3,3 V, BUKAN 12 V:
 //    Semua OUTPUT lewat modul relay 5 V (opto-isolated). Jangan pernah
 //    menyambung kabel 12 V langsung ke pin GPIO.
-//    Semua INPUT di bawah diasumsikan saklar yang memutus ke GND
-//    (INPUT_PULLUP). Kalau saklar asli motor membawa +12 V, wajib
-//    pakai pembagi tegangan / optocoupler dulu.
+//    INPUT diasumsikan saklar yang memutus ke GND (INPUT_PULLUP).
 //  ------------------------------------------------------------------
 //
 //  Pemetaan pin — lihat src/Pins.h
-//    INPUT        : Fuel 0 | High 1 | Beam 3
+//    INPUT        : Kota 0 | Dekat 1 | Jauh 3
 //    OUTPUT relay : Kota 4 | Dekat 5 | Jauh 6 | Jok 7 | Starter 10
 //
 //  GPIO2/8/9 dilewati (8/9 strapping; GPIO8 juga LED onboard).
@@ -54,9 +58,16 @@
 Settings S;
 
 // ------------------------------------------------------------
-//  State lampu: 0 = off, 1 = kota, 2 = kota + dekat
+//  State lampu
+//  v*  = perintah dashboard (toggle / tekan-tahan)
+//  p*  = level saklar fisik di motor (aktif LOW)
 // ------------------------------------------------------------
-int modeLampu = 0;
+bool vKota  = false;
+bool vDekat = false;
+bool vJauh  = false;   // true selama tombol jauh dianggap ditekan
+
+bool gKota  = false;   // state gabungan terakhir (untuk snapshot)
+bool gDekat = false;
 
 // ------------------------------------------------------------
 //  Struktur tombol + debounce
@@ -70,22 +81,24 @@ struct Tombol {
   bool releasedEdge;
 };
 
-Tombol tbFuel = { pinBtnFuel, HIGH, HIGH, 0, false, false };
-Tombol tbBeam = { pinBtnBeam, HIGH, HIGH, 0, false, false };
+Tombol tbKota  = { pinBtnFuel, HIGH, HIGH, 0, false, false };
+Tombol tbDekat = { pinSwHigh, HIGH, HIGH, 0, false, false };
+Tombol tbJauh  = { pinBtnBeam, HIGH, HIGH, 0, false, false };
 
 // ------------------------------------------------------------
 //  State starter
 // ------------------------------------------------------------
 bool          starterOn        = false;  // relay starter sedang aktif
 bool          starterThisPress = false;  // starter sudah dipakai di tekanan ini
-unsigned long pressStart       = 0;
 unsigned long starterCooldown  = 0;      // millis() terkecil untuk starter lagi
 
 // ------------------------------------------------------------
-//  State kedip
+//  State tekan-tahan jauh + kedip
 // ------------------------------------------------------------
-bool          beamBlink = false;
-unsigned long lastBlink = 0;
+bool          jauhHeldLast = false;
+unsigned long jauhStart    = 0;          // millis() saat jauh mulai ditekan
+bool          jauhBlink    = false;
+unsigned long lastBlink    = 0;
 
 // ------------------------------------------------------------
 //  Publish-on-change
@@ -109,9 +122,7 @@ void bacaTombol(Tombol &t);
 bool outState(int pin);
 bool siapStarter();
 void matikanStarter(const char *alasan);
-void updateLampu();
-void handleFuel();
-void handleHighAndBeam();
+void handleLights();
 
 void buildStateSnapshot(StateSnapshot &s);
 uint32_t stateFingerprint(const StateSnapshot &s);
@@ -210,12 +221,12 @@ void buildStateSnapshot(StateSnapshot &s) {
     s.wifiSec = (sisa > 0) ? (uint32_t)sisa / 1000UL : 0;
   }
 
-  s.mode = (uint8_t)modeLampu;
+  s.mode = (uint8_t)(gDekat ? 2 : (gKota ? 1 : 0));
   s.start = starterOn;
 
-  s.inFuel = (tbFuel.stable == LOW);
+  s.inFuel = (digitalRead(pinBtnFuel) == LOW);
   s.inHigh = (digitalRead(pinSwHigh) == LOW);
-  s.inBeam = (tbBeam.stable == LOW);
+  s.inBeam = (digitalRead(pinBtnBeam) == LOW);
 
   s.outKota    = outState(pinKota);
   s.outDekat   = outState(pinDekat);
@@ -330,10 +341,33 @@ void handleCmd(const uint8_t *payload, unsigned int length) {
   }
 
   if (strcmp(cmd, "mode") == 0) {
-    modeLampu = value;
-    updateLampu();
+    // Kompatibilitas: mode 0/1/2 -> kota / dekat.
+    vKota  = (value >= 1);
+    vDekat = (value >= 2);
+    handleLights();
     publishStateNow();
     Serial.printf("[MQTT] cmd mode=%d\n", value);
+    return;
+  }
+
+  if (strcmp(cmd, "kota") == 0 || strcmp(cmd, "dekat") == 0 ||
+      strcmp(cmd, "jauh") == 0) {
+    const bool on = (value != 0);
+    if (strcmp(cmd, "kota") == 0) {
+      vKota = on;
+    } else if (strcmp(cmd, "dekat") == 0) {
+      vDekat = on;
+      if (on) vKota = true;   // dekat tidak pernah tanpa kota
+    } else {
+      vJauh = on;
+      if (!on) {
+        jauhHeldLast = false; // lepas: reset timing tekan-tahan
+        matikanStarter("tombol jauh dilepas");
+      }
+    }
+    handleLights();
+    publishStateNow();
+    Serial.printf("[MQTT] cmd %s=%d\n", cmd, value);
     return;
   }
 
@@ -376,28 +410,33 @@ void setup() {
   initOutput(pinJok);
   initOutput(pinStarter);
 
-  initTombol(tbFuel);
-  initTombol(tbBeam);
-  pinMode(pinSwHigh, INPUT_PULLUP);
+  initTombol(tbKota);
+  initTombol(tbDekat);
+  initTombol(tbJauh);
 
   // Muat setelan dari NVS (magic + versi menjaga data rusak).
   S = settingsLoad();
 
   // Pastikan state awal benar-benar konsisten
-  modeLampu = 0;
-  updateLampu();
+  vKota  = false;
+  vDekat = false;
+  vJauh  = false;
+  gKota  = false;
+  gDekat = false;
+  handleLights();
   setOut(pinJauh, false);
   setOut(pinJok, false);
   setOut(pinStarter, false);
   starterOn = false;
   starterThisPress = false;
-  beamBlink = false;
+  jauhBlink = false;
+  jauhHeldLast = false;
 
   Serial.println(F("=============================="));
-  Serial.println(F("  SAKLAR MOTOR MQTT - ESP32-C3"));
+  Serial.println(F("  HOLDER-VIXION MQTT - ESP32-C3"));
   Serial.printf("  dev=%s broker=%s:%d tls=%s\n", DEVICE_ID, MQTT_HOST,
                 MQTT_PORT, MQTT_TLS_INSECURE ? "insecure" : "ca");
-  Serial.println(F("  Fuel 0 | High 1 | Beam 3"));
+  Serial.println(F("  Kota 0 | Dekat 1 | Jauh 3"));
   Serial.println(F("  Relay 4/5/6/7/10 (Kota/Dekat/Jauh/Jok/Starter)"));
   Serial.printf("  Relay mode: %s\n",
                 RELAY_ACTIVE_LOW ? "ACTIVE-LOW" : "ACTIVE-HIGH");
@@ -411,9 +450,8 @@ void setup() {
 
 // ============================================================
 void loop() {
-  // Baca tombol lebih dulu supaya keputusan koneksi memakai state terbaru.
-  handleFuel();
-  handleHighAndBeam();
+  // Baca saklar lebih dulu supaya keputusan koneksi memakai state terbaru.
+  handleLights();
 
   const uint32_t now = millis();
 
@@ -427,7 +465,7 @@ void loop() {
   // Saat radio off jangan sentuh WiFi/MQTT sama sekali.
   if (wifiOn) {
     const bool allowConnect =
-        !(tbFuel.stable == LOW || tbBeam.stable == LOW || starterOn);
+        !(digitalRead(pinBtnBeam) == LOW || starterOn);
     netLoop(now, allowConnect);
 
     if (netTakeConnectedFlag()) {
@@ -440,96 +478,78 @@ void loop() {
 }
 
 // ------------------------------------------------------------
-//  Fuel: tap = ganti mode lampu, hold >= S.holdStarterMs = starter
+//  Logika lampu Vixion (3 tombol: Kota / Dekat / Jauh)
 // ------------------------------------------------------------
-void handleFuel() {
-  bacaTombol(tbFuel);
+void handleLights() {
+  bacaTombol(tbKota);
+  bacaTombol(tbDekat);
+  bacaTombol(tbJauh);
 
-  if (tbFuel.pressedEdge) {
-    pressStart       = millis();
+  const bool pKota  = (digitalRead(pinBtnFuel) == LOW);
+  const bool pDekat = (digitalRead(pinSwHigh) == LOW);
+  const bool pJauh  = (digitalRead(pinBtnBeam) == LOW);
+
+  // Dekat tidak pernah menyala tanpa Kota.
+  gDekat = (pDekat || vDekat);
+  gKota  = (pKota || vKota || gDekat);
+
+  const bool jauhPressed = pJauh || vJauh;
+  const uint32_t now = millis();
+
+  // Transisi tekan / lepas tombol jauh.
+  if (jauhPressed && !jauhHeldLast) {
+    jauhStart        = now;
     starterThisPress = false;
+    jauhBlink        = false;
+  }
+  if (!jauhPressed && jauhHeldLast) {
+    matikanStarter("tombol jauh dilepas");
+    starterThisPress = false;
+    jauhBlink        = false;
+    Serial.println(F("[MOTOR] jauh dilepas"));
+  }
+  jauhHeldLast = jauhPressed;
+
+  const uint32_t held = jauhPressed ? (now - jauhStart) : 0;
+
+  // Starter hanya boleh di kondisi semua lampu mati.
+  if (starterOn && (gKota || gDekat)) {
+    matikanStarter("lampu dinyalakan");
   }
 
-  // Mulai starter hanya sekali per tekanan tombol
-  if (tbFuel.stable == LOW && !starterThisPress && !starterOn &&
-      (millis() - pressStart) >= S.holdStarterMs && siapStarter()) {
-    starterThisPress = true;
-    starterOn        = true;
-    setOut(pinStarter, true);
-    Serial.println(F("[MOTOR] starter ON"));
-  }
+  bool jokOn    = false;
+  bool dekatOut = gDekat;
+  bool jauhOut  = false;
 
-  // Starter nyala selama tombol ditahan; mati saat dilepas (tanpa batas 3 detik)
-  if (starterOn && tbFuel.stable == HIGH) {
-    matikanStarter("tombol dilepas");
-  }
-
-  // Lepas tombol: kalau tidak dipakai untuk starter -> hitung sebagai tap
-  if (tbFuel.releasedEdge) {
-    if (!starterThisPress) {
-      modeLampu = (modeLampu + 1) % 3;
-      updateLampu();
-      Serial.printf("[MOTOR] mode lampu = %d\n", modeLampu);
+  if (!gKota && !gDekat) {
+    // Semua lampu mati: tahan pendek = jok, tahan >= holdStarterMs = starter.
+    if (jauhPressed && !starterThisPress && !starterOn &&
+        held >= S.holdStarterMs && siapStarter()) {
+      starterThisPress = true;
+      starterOn        = true;
+      setOut(pinStarter, true);
+      Serial.println(F("[MOTOR] starter ON"));
     }
-    starterThisPress = false;
-  }
-}
-
-// ------------------------------------------------------------
-//  Saklar High + tombol Beam
-// ------------------------------------------------------------
-void handleHighAndBeam() {
-  const bool isHighOn = (digitalRead(pinSwHigh) == LOW);
-  bacaTombol(tbBeam);
-
-  if (modeLampu == 2) {
-    // Lampu dekat menyala: Jok terkunci
-    setOut(pinJok, false);
-
-    if (isHighOn && S.highOverrideBeam) {
-      // High ON: lampu jauh konstan, tombol Beam diabaikan
-      beamBlink = false;
-      setOut(pinJauh, true);
-    } else if (tbBeam.stable == LOW) {
-      // High OFF (atau override nonaktif): tahan Beam = kedip lampu jauh
-      if ((millis() - lastBlink) >= S.blinkMs) {
-        lastBlink = millis();
-        beamBlink = !beamBlink;
+    jokOn = jauhPressed && !starterOn && held < S.holdStarterMs;
+  } else if (!gDekat) {
+    // Senja: tahan jauh = Dekat + Jauh nyala penuh.
+    dekatOut = jauhPressed;
+    jauhOut  = jauhPressed;
+  } else {
+    // Dekat menyala: jauh berkedip selama ditahan (gaya Ninja).
+    if (jauhPressed) {
+      if ((now - lastBlink) >= S.blinkMs) {
+        lastBlink = now;
+        jauhBlink = !jauhBlink;
       }
-      setOut(pinJauh, beamBlink);
+      jauhOut = jauhBlink;
     } else {
-      beamBlink = false;
-      setOut(pinJauh, isHighOn);
+      jauhBlink = false;
     }
-    return;
   }
 
-  // Lampu dekat mati (mode 0 maupun 1): jauh mati, Beam = buka jok
-  beamBlink = false;
-  setOut(pinJauh, false);
-
-  // Jangan buka jok bersamaan dengan starter (beban solenoid bertumpuk)
-  const bool jokAktif =
-      (tbBeam.stable == LOW) && (!S.jokBlockDuringStarter || !starterOn);
-  setOut(pinJok, jokAktif);
-}
-
-// ------------------------------------------------------------
-//  Mode lampu utama
-// ------------------------------------------------------------
-void updateLampu() {
-  switch (modeLampu) {
-    case 1:                       // Kota
-      setOut(pinKota, true);
-      setOut(pinDekat, false);
-      break;
-    case 2:                       // Kota + Dekat
-      setOut(pinKota, true);
-      setOut(pinDekat, true);
-      break;
-    default:                      // 0 = semua mati
-      setOut(pinKota, false);
-      setOut(pinDekat, false);
-      break;
-  }
+  setOut(pinKota, gKota);
+  setOut(pinDekat, dekatOut);
+  setOut(pinJauh, jauhOut);
+  setOut(pinJok, jokOn);
 }

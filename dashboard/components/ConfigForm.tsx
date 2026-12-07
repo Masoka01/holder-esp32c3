@@ -21,6 +21,8 @@ interface ConfigFormProps {
   config: DeviceConfig | null;
   disabled: boolean;
   onSave: (config: DeviceConfig) => Promise<SaveResult>;
+  /** Vixion: sembunyikan toggle khusus Ninja + default tahan 600 ms. */
+  variant?: "ninja" | "vixion";
 }
 
 type FormValues = Record<NumericConfigKey, string>;
@@ -41,8 +43,17 @@ function toBooleans(config: DeviceConfig): BoolValues {
   };
 }
 
-export default function ConfigForm({ config, disabled, onSave }: ConfigFormProps) {
-  const [form, setForm] = useState<FormValues>(() => toForm(DEFAULT_CONFIG));
+export default function ConfigForm({
+  config,
+  disabled,
+  onSave,
+  variant = "ninja",
+}: ConfigFormProps) {
+  const baseConfig =
+    variant === "vixion"
+      ? { ...DEFAULT_CONFIG, holdStarterMs: 600 }
+      : DEFAULT_CONFIG;
+  const [form, setForm] = useState<FormValues>(() => toForm(baseConfig));
   const [booleans, setBooleans] = useState<BoolValues>(() => toBooleans(DEFAULT_CONFIG));
   const [errors, setErrors] = useState<Partial<Record<NumericConfigKey, string>>>({});
   const [dirty, setDirty] = useState(false);
@@ -146,13 +157,17 @@ export default function ConfigForm({ config, disabled, onSave }: ConfigFormProps
             const error = errors[field.key];
             const inputId = `cfg-${field.key}`;
             const errorId = `${inputId}-error`;
+            const isVixionHold =
+              variant === "vixion" && field.key === "holdStarterMs";
+            const label = isVixionHold ? "Tahan Jauh (starter)" : field.label;
+            const hint = isVixionHold ? "jok < ini · starter ≥ ini" : field.hint;
             return (
               <div key={field.key} className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-2">
                   <label htmlFor={inputId} className="text-xs font-medium text-ink">
-                    {field.label}
+                    {label}
                   </label>
-                  <span className="text-[10px] text-mute">{field.hint}</span>
+                  <span className="text-[10px] text-mute">{hint}</span>
                 </div>
                 <div className="relative">
                   <input
@@ -190,6 +205,7 @@ export default function ConfigForm({ config, disabled, onSave }: ConfigFormProps
           Debounce input tetap 30 ms dan tidak dapat diubah.
         </p>
 
+        {variant === "ninja" ? (
         <div className="space-y-2 border-t border-line pt-4">
           {BOOLEAN_FIELDS.map((field) => {
             const checked = booleans[field.key];
@@ -232,6 +248,7 @@ export default function ConfigForm({ config, disabled, onSave }: ConfigFormProps
             );
           })}
         </div>
+        ) : null}
 
         <div className="min-h-[20px]" aria-live="polite">
           {ack ? (
@@ -252,7 +269,9 @@ export default function ConfigForm({ config, disabled, onSave }: ConfigFormProps
             </p>
           ) : (
             <p className="text-[11px] text-mute/70">
-              Default firmware: 500 / 1500 / 120 ms; debounce 30 ms tetap.
+              {variant === "vixion"
+                ? "Default Vixion: 600 / 1500 / 120 ms; debounce 30 ms tetap."
+                : "Default firmware: 500 / 1500 / 120 ms; debounce 30 ms tetap."}
             </p>
           )}
         </div>

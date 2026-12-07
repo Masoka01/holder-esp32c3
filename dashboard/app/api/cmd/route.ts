@@ -3,6 +3,7 @@ import { SESSION_COOKIE, verifySession } from "@/lib/auth";
 import { BOOLEAN_FIELDS, NUMERIC_FIELDS } from "@/lib/device";
 import {
   publishConfig,
+  publishLamp,
   publishMode,
   publishWifi,
   type WriteAuth,
@@ -58,8 +59,14 @@ export async function POST(request: NextRequest) {
         const result = await publishMode(value, auth);
         return NextResponse.json({ ok: true, rid: result.rid, ack: null });
       }
-      if (cmd === "wifi") {
-        if (
+      if (cmd === "kota" || cmd === "dekat" || cmd === "jauh") {
+        if (value !== 0 && value !== 1) {
+          return badRequest(`Nilai ${cmd} harus 0 atau 1`);
+        }
+        const result = await publishLamp(cmd, value, auth);
+        return NextResponse.json({ ok: true, rid: result.rid, ack: null });
+      }
+      if (cmd === "wifi") {        if (
           typeof value !== "number" ||
           !Number.isInteger(value) ||
           value < 0 ||

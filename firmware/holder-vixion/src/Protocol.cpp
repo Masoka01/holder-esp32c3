@@ -176,6 +176,9 @@ bool protocolParseCmd(const char *payload, size_t len, char *cmd, size_t cmdSize
 
   if (strcmp(name, "mode") == 0) {
     if (val < 0 || val > 2) return false;
+  } else if (strcmp(name, "kota") == 0 || strcmp(name, "dekat") == 0 ||
+             strcmp(name, "jauh") == 0) {
+    if (val < 0 || val > 1) return false;
   } else if (strcmp(name, "wifi") == 0) {
     if (val < 0 || val > WIFI_EXTEND_MAX_MIN) return false;
   } else {

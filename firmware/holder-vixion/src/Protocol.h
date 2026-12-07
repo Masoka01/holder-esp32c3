@@ -48,7 +48,8 @@ bool protocolParseConfigPatch(const char *payload, size_t len, Settings &s,
                               char *rid, size_t ridSize,
                               char *error, size_t errorSize);
 
-// Menerima {"cmd":"mode","value":0..2} atau {"cmd":"wifi","value":0..60}.
+// Menerima {"cmd":"mode","value":0..2}, {"cmd":"kota"|"dekat"|"jauh","value":0..1},
+// atau {"cmd":"wifi","value":0..60}.
 // cmd diisi nama perintah; false untuk perintah/t nilai yang tidak dikenal.
 bool protocolParseCmd(const char *payload, size_t len, char *cmd, size_t cmdSize,
                       int &value);

@@ -85,7 +85,8 @@ constexpr int      WIFI_EXTEND_MAX_MIN  = 60;
 // Debounce tetap; saklar mekanis motor tidak perlu diubah dari dashboard.
 constexpr uint16_t DEBOUNCE_MS = 30;
 
-constexpr uint16_t DEFAULT_HOLD_STARTER_MS     = 500;
+// Vixion: tahan tombol Jauh 600 ms = starter (bukan 500 ms seperti Ninja).
+constexpr uint16_t DEFAULT_HOLD_STARTER_MS     = 600;
 constexpr uint16_t DEFAULT_STARTER_COOLDOWN_MS = 1500;
 constexpr uint16_t DEFAULT_BLINK_MS            = 120;
 

@@ -215,6 +215,24 @@ export async function publishMode(
   }
 }
 
+/** Kirim perintah lampu Vixion (kota/dekat/jauh, 1 = tekan/nyala). */
+export async function publishLamp(
+  cmd: "kota" | "dekat" | "jauh",
+  value: 0 | 1,
+  auth: WriteAuth,
+): Promise<PublishCmdResult> {
+  const topics = topicsFor(getDeviceId());
+  const client = await connectWrite(auth);
+
+  try {
+    const rid = randomUUID();
+    await publish(client, topics.cmd, JSON.stringify({ cmd, value }));
+    return { rid, ack: null };
+  } finally {
+    client.end(true);
+  }
+}
+
 /** Kirim perintah WiFi. `value` = detik perpanjangan, 0 = matikan radio. */
 export async function publishWifi(
   value: number,

@@ -9,11 +9,21 @@ interface WiringOutput {
   gpio: number;
 }
 
-// Sumber: firmware/saklar_motor/src/Pins.h
-const INPUTS: WiringInput[] = [
+// Sumber: firmware/saklar_motor/src/Pins.h (pin sama untuk holder-vixion)
+const INPUTS_NINJA: WiringInput[] = [
   { label: "Fuel", gpio: 0, note: "tap = ganti mode lampu, tahan 500 ms = starter" },
   { label: "High", gpio: 1, note: "saklar lampu jauh, menimpa beam" },
   { label: "Beam", gpio: 3, note: "saklar beam" },
+];
+
+const INPUTS_VIXION: WiringInput[] = [
+  { label: "Kota", gpio: 0, note: "saklar senja / lampu kota" },
+  { label: "Dekat", gpio: 1, note: "saklar lampu dekat (otomatis kota)" },
+  {
+    label: "Jauh",
+    gpio: 3,
+    note: "tekan-tahan: kedip jauh / jok / starter",
+  },
 ];
 
 const OUTPUTS: WiringOutput[] = [
@@ -32,7 +42,8 @@ function GpioBadge({ gpio }: { gpio: number }) {
   );
 }
 
-export default function WiringCard() {
+export default function WiringCard({ variant = "ninja" }: { variant?: "ninja" | "vixion" }) {
+  const inputList = variant === "vixion" ? INPUTS_VIXION : INPUTS_NINJA;
   return (
     <section className="card p-4 sm:p-5" aria-labelledby="wiring-title">
       <div>
@@ -40,7 +51,7 @@ export default function WiringCard() {
           Wiring perangkat
         </h2>
         <p className="mt-0.5 text-xs text-mute">
-          Peta pin firmware Ninja · ESP32-C3
+          Peta pin firmware {variant === "vixion" ? "Vixion" : "Ninja"} · ESP32-C3
         </p>
       </div>
 
@@ -53,7 +64,7 @@ export default function WiringCard() {
             </span>
           </div>
           <ul className="mt-2 list-none">
-            {INPUTS.map((item) => (
+            {inputList.map((item) => (
               <li
                 key={item.label}
                 className="border-b border-line/60 py-2 last:border-b-0"
@@ -97,6 +108,12 @@ export default function WiringCard() {
         <p className="text-[10.5px] leading-relaxed text-mute">
           Input pull-up, relay aktif HIGH. Debounce input tetap 30 ms.
         </p>
+        {variant === "vixion" ? (
+          <p className="text-[10.5px] leading-relaxed text-mute">
+            Jauh saat semua lampu mati: jok (tahan &lt; tahan-starter) atau
+            starter (≥ tahan-starter).
+          </p>
+        ) : null}
       </div>
     </section>
   );

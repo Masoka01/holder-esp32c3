@@ -35,7 +35,7 @@ motor-iot/
 | `vega/<id>/config` | board → semua | ya | 5 setelan aktif (debounce tetap 30 ms) |
 | `vega/<id>/config/set` | dashboard → board | tidak | setelan parsial + `rid` |
 | `vega/<id>/ack` | board → dashboard | tidak | hasil simpan setelan |
-| `vega/<id>/cmd` | dashboard → board | tidak | `{"cmd":"mode","value":0..2}` atau `{"cmd":"wifi","value":0..60}` |
+| `vega/<id>/cmd` | dashboard → board | tidak | `mode` 0..2 (Ninja), `kota`/`dekat`/`jauh` 0..1 (Vixion), `wifi` 0..60 |
 | `vega/<id>/status` | board → semua | ya | `online` / `offline` (LWT) |
 
 `<id>` default `esp32` (`DEVICE_ID` di dashboard, `DEVICE_ID` di `Config.h`).
@@ -81,6 +81,25 @@ Yang berubah dari `saklar_motor` versi web:
 - starter **tidak** bisa dikendalikan dari MQTT
 - radio WiFi otomatis mati 10 menit setelah boot (lihat bagian Jendela WiFi)
 - pin map: Fuel 0, High 1, Beam 3, relay 4/5/6/7/10; GPIO2/8/9 dilewati
+
+## Dua motor
+
+Dashboard punya dua tab: **Saklar Ninja** dan **Vixion**. Keduanya memakai
+board, topik, dan jendela WiFi yang sama — yang dipilih adalah firmware yang
+sedang ter-flash.
+
+| | Ninja (`firmware/saklar_motor`) | Vixion (`firmware/holder-vixion`) |
+| --- | --- | --- |
+| Tombol | mode lampu 0/1/2 | Kota, Dekat, Jauh |
+| Input fisik | Fuel 0, High 1, Beam 3 | Kota 0, Dekat 1, Jauh 3 |
+| Starter | tahan Fuel 500 ms | tahan Jauh 600 ms (saat semua lampu mati) |
+| Jok | tahan Beam saat dekat mati | tahan Jauh < 600 ms saat semua lampu mati |
+| Kedip jauh | tahan Beam saat mode 2 | tahan Jauh saat Dekat ON |
+
+Aturan Vixion: Dekat tidak pernah tanpa Kota; tahan Jauh saat senja (Kota saja)
+menyalakan Dekat + Jauh penuh; saat Dekat menyala Jauh berkedip; saat semua
+lampu mati Jauh membuka jok atau menyalakan starter. Semua timing dihitung di
+board.
 
 ## Jendela WiFi
 

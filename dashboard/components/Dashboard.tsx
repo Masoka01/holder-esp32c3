@@ -14,6 +14,7 @@ import EventLog from "./EventLog";
 import OfflineBanner from "./OfflineBanner";
 import Toasts from "./Toasts";
 import DeviceTabs, { type DeviceId } from "./DeviceTabs";
+import VixionPanel, { type LampCmd } from "./VixionPanel";
 import WiringCard from "./WiringCard";
 
 type AuthState = "checking" | "login" | "ready";
@@ -292,6 +293,50 @@ export default function Dashboard() {
     [canControl, sendingWifi, addEvent, pushToast],
   );
 
+  const handleLamp = useCallback(
+    async (cmd: LampCmd, value: 0 | 1) => {
+      if (!canControl) {
+        pushToast("bad", "Perangkat belum siap menerima perintah.");
+        return false;
+      }
+      const labels: Record<LampCmd, string> = {
+        kota: "Kota",
+        dekat: "Dekat",
+        jauh: "Jauh",
+      };
+      try {
+        const res = await fetch("/api/cmd", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ type: "cmd", cmd, value }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+        };
+        if (!res.ok || data.ok !== true) {
+          const message = data.error ?? "Gagal mengirim perintah lampu.";
+          addEvent("bad", message);
+          pushToast("bad", message);
+          return false;
+        }
+        addEvent(
+          "info",
+          cmd === "jauh"
+            ? `Jauh ${value ? "ditekan" : "dilepas"}`
+            : `${labels[cmd]} ${value ? "ON" : "OFF"}`,
+        );
+        return true;
+      } catch {
+        const message = "Jaringan bermasalah saat mengirim perintah lampu.";
+        addEvent("bad", message);
+        pushToast("bad", message);
+        return false;
+      }
+    },
+    [canControl, addEvent, pushToast],
+  );
+
   const handleSaveConfig = useCallback(
     async (config: DeviceConfig): Promise<SaveResult> => {
       if (!canControl) {
@@ -357,57 +402,46 @@ export default function Dashboard() {
 
         <DeviceTabs device={activeDevice} onChange={chooseDevice} />
 
-        {activeDevice === "vixion" ? (
-          <section className="card mt-3 p-4 sm:p-5" aria-labelledby="vixion-title">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 id="vixion-title" className="text-sm font-semibold tracking-tight">
-                  Vixion
-                </h2>
-                <p className="mt-1 text-xs leading-relaxed text-mute">
-                  Dashboard Vixion belum dikonfigurasi. Detail wiring dan topik
-                  menyusul.
-                </p>
-              </div>
-              <span className="shrink-0 rounded-md border border-line bg-panel2 px-2 py-1 text-[10px] font-medium text-mute">
-                menunggu detail
-              </span>
-            </div>
-          </section>
-        ) : (
-          <>
-            <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[1.1fr_0.9fr]">
-              <div className="space-y-3">
-                <WifiCard
-                  state={device.state}
-                  disabled={!canControl}
-                  pending={sendingWifi}
-                  onWifi={handleWifi}
-                />
-                <LivePanel
-                  state={device.state}
-                  mode={mode}
-                  pendingMode={sendingMode}
-                  disabled={!canControl}
-                  onMode={handleMode}
-                />
-                <ConfigForm
-                  config={device.config}
-                  disabled={!canControl}
-                  onSave={handleSaveConfig}
-                />
-              </div>
+        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[1.1fr_0.9fr]">
+          <div className="space-y-3">
+            <WifiCard
+              state={device.state}
+              disabled={!canControl}
+              pending={sendingWifi}
+              onWifi={handleWifi}
+            />
+            {activeDevice === "vixion" ? (
+              <VixionPanel
+                state={device.state}
+                disabled={!canControl}
+                onLamp={handleLamp}
+              />
+            ) : (
+              <LivePanel
+                state={device.state}
+                mode={mode}
+                pendingMode={sendingMode}
+                disabled={!canControl}
+                onMode={handleMode}
+              />
+            )}
+            <ConfigForm
+              key={activeDevice}
+              variant={activeDevice}
+              config={device.config}
+              disabled={!canControl}
+              onSave={handleSaveConfig}
+            />
+          </div>
 
-              <div className="lg:sticky lg:top-4 lg:self-start">
-                <EventLog events={events} onClear={() => setEvents([])} />
-              </div>
-            </div>
+          <div className="lg:sticky lg:top-4 lg:self-start">
+            <EventLog events={events} onClear={() => setEvents([])} />
+          </div>
+        </div>
 
-            <div className="mt-3">
-              <WiringCard />
-            </div>
-          </>
-        )}
+        <div className="mt-3">
+          <WiringCard variant={activeDevice} />
+        </div>
       </div>
 
       <Toasts toasts={toasts} onDismiss={dismissToast} />

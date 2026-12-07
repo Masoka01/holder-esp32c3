@@ -7,10 +7,13 @@
 //  Aturan tombol Pass beam (GPIO3, momentary tekan-tahan):
 //    - Kota OFF & Dekat OFF : tahan < holdStarterMs = jok terbuka
 //                             tahan >= holdStarterMs = starter
-//    - Dekat ON             : tahan = Jauh berkedip (pass beam)
-//    - Senja saja           : tidak melakukan apa-apa
-//  Switch lampu jauh (toggle dari web) = jauh konstan selama Kota ON,
-//  dan mengalahkan kedip pass beam.
+//    - Kota/Dekat menyala   : high switch atau pass beam = lampu jauh ON
+//                             konstan (tidak berkedip)
+//    - Senja saja           : high switch = lampu jauh ON konstan
+//  GPIO3 dipakai bersama oleh high switch (latching) dan trigger pass beam
+//  (momentary). Satu pin digital tidak bisa membedakan keduanya; keduanya
+//  diperlakukan sama untuk lampu jauh. Indikator Pass beam di web berkedip
+//  saat pin aktif. Saat semua lampu mati, pin yang sama memicu jok/starter.
 //
 //  Kota & Dekat bisa dari saklar fisik (level) atau perintah dashboard
 //  (toggle). Dekat ON otomatis menyalakan Kota.
@@ -515,7 +518,7 @@ void handleLights() {
   const uint32_t now = millis();
   const bool jauhPressEdge = jauhPressed && !jauhHeldLast;
 
-  // Transisi tekan / lepas tombol jauh.
+  // Transisi tekan / lepas GPIO3 (high switch / pass beam).
   if (jauhPressEdge) {
     jauhStart        = now;
     starterThisPress = false;
@@ -556,24 +559,12 @@ void handleLights() {
       Serial.println(F("[MOTOR] jok pulsa 1 detik"));
     }
     jokOn = !starterOn && (int32_t)(jokPulseEnd - now) > 0;
-  } else if (gDekat) {
-    // Dekat menyala: switch jauh = konstan, kalau tidak: pass beam berkedip.
-    if (vJauhSwitch) {
-      jauhBlink = false;
-      jauhOut  = true;
-    } else if (jauhPressed) {
-      if ((now - lastBlink) >= S.blinkMs) {
-        lastBlink = now;
-        jauhBlink = !jauhBlink;
-      }
-      jauhOut = jauhBlink;
-    } else {
-      jauhBlink = false;
-    }
   } else {
-    // Senja saja (Kota ON, Dekat OFF): switch jauh konstan.
+    // Lampu menyala (Kota dan/atau Dekat): lampu jauh menyala konstan.
+    // GPIO3 dipakai bersama high switch dan pass beam, jadi keduanya
+    // diperlakukan sama: menekan salah satunya = lampu jauh ON.
     jauhBlink = false;
-    jauhOut  = vJauhSwitch;
+    jauhOut  = vJauhSwitch || jauhPressed;
   }
   if (gKota || gDekat) jokPulseEnd = 0;
 

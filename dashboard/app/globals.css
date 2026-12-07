@@ -68,6 +68,17 @@ body {
   }
 }
 
+@keyframes passBlink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.35;
+  }
+}
+
 @keyframes spinSlow {
   to {
     transform: rotate(360deg);

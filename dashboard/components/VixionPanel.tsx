@@ -14,7 +14,15 @@ interface VixionPanelProps {
   onLamp: (cmd: LampCmd, value: 0 | 1) => Promise<boolean>;
 }
 
-function StateChip({ label, active }: { label: string; active: boolean }) {
+function StateChip({
+  label,
+  active,
+  blink = false,
+}: {
+  label: string;
+  active: boolean;
+  blink?: boolean;
+}) {
   return (
     <span
       className={cn(
@@ -22,6 +30,7 @@ function StateChip({ label, active }: { label: string; active: boolean }) {
         active
           ? "border-ok/35 bg-ok/10 text-ok"
           : "border-line bg-panel2 text-mute",
+        active && blink && "animate-[passBlink_0.5s_steps(1,end)_infinite]",
       )}
     >
       <span className={cn("h-1.5 w-1.5 rounded-full", active ? "bg-ok" : "bg-mute/50")} />
@@ -224,7 +233,7 @@ export default function VixionPanel({
       </button>
 
       <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
-        <StateChip label="Pass beam" active={held || state?.in.beam === 1} />
+        <StateChip label="Pass beam" active={held || state?.in.beam === 1} blink />
         <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel2 px-2 py-1 text-[10px] font-bold tracking-wide text-mute">
           <DoorIcon className="h-3.5 w-3.5" />
           Jok {jokOn ? "ON" : "OFF"}

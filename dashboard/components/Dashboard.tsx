@@ -175,14 +175,27 @@ export default function Dashboard() {
   }, [info]);
 
   const ready = auth === "ready";
+
+  // Jendela WiFi 10 menit: kalau sisa detik terakhir + grace sudah lewat,
+  // radio board pasti mati walau status retained masih "online". Perintah
+  // yang dikirim setelah ini tidak akan pernah sampai ke board.
+  const radioOff = useMemo(() => {
+    const wifiS = device.state?.wifiS;
+    if (typeof wifiS !== "number" || !Number.isFinite(wifiS)) return false;
+    if (device.lastSeen === null) return false;
+    return now > device.lastSeen + wifiS * 1000 + 5000;
+  }, [device.state?.wifiS, device.lastSeen, now]);
+
+  const effectiveOnline = device.online === true && !radioOff;
+
   const canControl =
     ready &&
     device.conn === "connected" &&
-    device.online === true &&
+    effectiveOnline &&
     !(device.lastSeen !== null && now - device.lastSeen > STALE_AFTER_MS);
 
   const stale =
-    device.online === true &&
+    effectiveOnline &&
     device.lastSeen !== null &&
     now - device.lastSeen > STALE_AFTER_MS;
 
@@ -383,7 +396,7 @@ export default function Dashboard() {
         <Header
           deviceId={deviceId}
           conn={device.conn}
-          online={device.online}
+          online={effectiveOnline}
           lastSeen={device.lastSeen}
           now={now}
           uptime={device.state?.up ?? null}
@@ -395,7 +408,8 @@ export default function Dashboard() {
 
         <OfflineBanner
           conn={device.conn}
-          online={device.online}
+          online={effectiveOnline}
+          radioOff={radioOff}
           stale={stale}
           lastSeen={device.lastSeen}
           now={now}

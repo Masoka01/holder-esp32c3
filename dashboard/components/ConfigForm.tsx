@@ -152,14 +152,22 @@ export default function ConfigForm({
       </div>
 
       <form className="mt-4 space-y-4" onSubmit={handleSubmit} noValidate>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {NUMERIC_FIELDS.map((field) => {
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-3",
+            variant === "vixion" ? "sm:grid-cols-2" : "sm:grid-cols-3",
+          )}
+        >
+          {(variant === "vixion"
+            ? NUMERIC_FIELDS.filter((field) => field.key !== "blinkMs")
+            : NUMERIC_FIELDS
+          ).map((field) => {
             const error = errors[field.key];
             const inputId = `cfg-${field.key}`;
             const errorId = `${inputId}-error`;
             const isVixionHold =
               variant === "vixion" && field.key === "holdStarterMs";
-            const label = isVixionHold ? "Tahan Jauh (starter)" : field.label;
+            const label = isVixionHold ? "Tahan Pass beam (starter)" : field.label;
             const hint = isVixionHold ? "jok < ini · starter ≥ ini" : field.hint;
             return (
               <div key={field.key} className="space-y-1.5">
@@ -270,7 +278,7 @@ export default function ConfigForm({
           ) : (
             <p className="text-[11px] text-mute/70">
               {variant === "vixion"
-                ? "Default Vixion: 600 / 1500 / 120 ms; debounce 30 ms tetap."
+                ? "Default Vixion: 600 ms tahan starter, 1500 ms jeda; debounce 30 ms tetap."
                 : "Default firmware: 500 / 1500 / 120 ms; debounce 30 ms tetap."}
             </p>
           )}

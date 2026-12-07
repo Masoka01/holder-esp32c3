@@ -7,6 +7,7 @@ import { WifiOffIcon } from "./icons";
 interface OfflineBannerProps {
   conn: ConnStatus;
   online: boolean | null;
+  radioOff: boolean;
   stale: boolean;
   lastSeen: number | null;
   now: number;
@@ -21,6 +22,7 @@ interface BannerState {
 export default function OfflineBanner({
   conn,
   online,
+  radioOff,
   stale,
   lastSeen,
   now,
@@ -44,6 +46,13 @@ export default function OfflineBanner({
       tone: "bad",
       title: "Broker terputus.",
       detail: "Periksa jaringan atau kredensial broker. Kendali dinonaktifkan.",
+    };
+  } else if (conn === "connected" && radioOff) {
+    state = {
+      tone: "bad",
+      title: "Radio WiFi perangkat sudah mati.",
+      detail:
+        "Jendela 10 menit habis. Perintah web tidak akan sampai — nyalakan ulang board untuk membuka jendela baru.",
     };
   } else if (conn === "connected" && online === false) {
     state = {

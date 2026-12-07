@@ -73,7 +73,7 @@ export default function WifiCard({
     ? "Perangkat belum mengirim status jendela WiFi."
     : active
       ? "Radio menyala selama jendela berjalan."
-      : "Radio WiFi sudah dimatikan.";
+      : "Radio WiFi sudah dimatikan. Perintah web tidak akan sampai — nyalakan ulang board.";
 
   return (
     <section className="card p-4 sm:p-5" aria-labelledby="wifi-title">

@@ -377,11 +377,9 @@ void handleCmd(const uint8_t *payload, unsigned int length) {
   }
 
   if (strcmp(cmd, "pass") == 0) {
+    // Jangan paksa jauhHeldLast=false di sini: kalau saklar fisik masih
+    // LOW, handleLights akan menganggapnya tepi tekan baru (jok palsu).
     vPass = (value != 0);
-    if (!vPass) {
-      jauhHeldLast = false;   // lepas: reset timing tekan-tahan
-      matikanStarter("pass beam dilepas");
-    }
     handleLights();
     publishStateNow();
     Serial.printf("[MQTT] cmd pass=%d\n", value);

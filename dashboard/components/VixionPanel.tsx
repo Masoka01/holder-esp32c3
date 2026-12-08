@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DeviceState } from "@/lib/device";
 import { cn } from "@/lib/format";
-import { BulbIcon, DoorIcon, HighBeamIcon, StarterIcon } from "./icons";
+import { BulbIcon, HighBeamIcon } from "./icons";
 
 export type LampCmd = "kota" | "dekat" | "jauh" | "pass";
 
@@ -14,30 +14,6 @@ interface VixionPanelProps {
   onLamp: (cmd: LampCmd, value: 0 | 1) => Promise<boolean>;
 }
 
-function StateChip({
-  label,
-  active,
-  blink = false,
-}: {
-  label: string;
-  active: boolean;
-  blink?: boolean;
-}) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-bold tracking-wide",
-        active
-          ? "border-ok/35 bg-ok/10 text-ok"
-          : "border-line bg-panel2 text-mute",
-        active && blink && "animate-[passBlink_0.5s_steps(1,end)_infinite]",
-      )}
-    >
-      <span className={cn("h-1.5 w-1.5 rounded-full", active ? "bg-ok" : "bg-mute/50")} />
-      {label} {active ? "ON" : "OFF"}
-    </span>
-  );
-}
 
 type SwitchCmd = "kota" | "dekat" | "jauh";
 
@@ -61,8 +37,6 @@ export default function VixionPanel({
   const kotaOn = optKota ?? swKota === 1;
   const dekatOn = optDekat ?? swDekat === 1;
   const jauhOn = optJauh ?? swJauh === 1;
-  const jokOn = state?.out.jok === 1;
-  const starterOn = state?.out.starter === 1;
 
   // State baru dari perangkat menggantikan nilai optimistis.
   useEffect(() => {
@@ -232,30 +206,6 @@ export default function VixionPanel({
         </span>
       </button>
 
-      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
-        <StateChip label="Pass beam" active={held || state?.in.beam === 1} />
-        <StateChip label="High" active={state?.in.far === 1} />
-        {typeof state?.adc === "number" && (
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel2 px-2 py-1 text-[10px] font-bold tracking-wide text-mute">
-            ADC {state.adc} mV
-          </span>
-        )}
-        <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel2 px-2 py-1 text-[10px] font-bold tracking-wide text-mute">
-          <DoorIcon className="h-3.5 w-3.5" />
-          Jok {jokOn ? "ON" : "OFF"}
-        </span>
-        <span
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-bold tracking-wide",
-            starterOn
-              ? "border-warn/35 bg-warn/10 text-warn"
-              : "border-line bg-panel2 text-mute",
-          )}
-        >
-          <StarterIcon className="h-3.5 w-3.5" />
-          Starter {starterOn ? "ON" : "OFF"}
-        </span>
-      </div>
     </section>
   );
 }

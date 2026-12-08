@@ -630,9 +630,9 @@ void handleLights() {
     jokPulseEnd = 0;
   }
 
-  // High switch terpisah dari pass beam: lampu jauh konstan saat Kota/Dekat
-  // nyala. Tidak pernah memicu jok/starter.
-  const bool jauhOut = (gKota || gDekat) && (vJauhSwitch || pHigh);
+  // High switch hanya aktif saat lampu Dekat nyala. Kalau hanya Kota yang
+  // nyala, lampu jauh tidak boleh ikut nyala.
+  const bool jauhOut = gDekat && (vJauhSwitch || pHigh);
 
   setOut(pinKota, gKota);
   setOut(pinDekat, dekatOut);

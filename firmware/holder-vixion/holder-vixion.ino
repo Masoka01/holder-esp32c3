@@ -43,6 +43,7 @@
 
 #include <Arduino.h>
 #include <WiFi.h>
+#include <driver/gpio.h>
 
 #include <string.h>
 
@@ -169,30 +170,47 @@ void onNetMessage(const char *topic, const uint8_t *payload,
 // ============================================================
 //  Helper relay
 // ============================================================
+// Kanal relay lampu jauh terpasang terbalik: lampu menyala saat relay mati
+// (kabel lampu kemungkinan di terminal NC). Inversi hanya pin ini supaya
+// lampu jauh mati saat idle dan menyala saat high switch ditekan.
+#define RELAY_JAUH_INVERTED 1
+
 void setOut(int pin, bool on) {
+  bool logical = on;
+#if RELAY_JAUH_INVERTED
+  if (pin == pinJauh) logical = !logical;
+#endif
 #if RELAY_ACTIVE_LOW
-  digitalWrite(pin, on ? LOW : HIGH);
+  digitalWrite(pin, logical ? LOW : HIGH);
 #else
-  digitalWrite(pin, on ? HIGH : LOW);
+  digitalWrite(pin, logical ? HIGH : LOW);
 #endif
 }
 
 // Baca kembali level logika output (read-only, untuk payload state).
 bool outState(int pin) {
 #if RELAY_ACTIVE_LOW
-  return digitalRead(pin) == LOW;
+  bool on = digitalRead(pin) == LOW;
 #else
-  return digitalRead(pin) == HIGH;
+  bool on = digitalRead(pin) == HIGH;
 #endif
+#if RELAY_JAUH_INVERTED
+  if (pin == pinJauh) on = !on;
+#endif
+  return on;
 }
 
 // Tulis level "mati" SEBELUM pin jadi OUTPUT supaya relay tidak
 // menyentak saat boot.
 void initOutput(int pin) {
+  bool off = false;
+#if RELAY_JAUH_INVERTED
+  if (pin == pinJauh) off = !off;
+#endif
 #if RELAY_ACTIVE_LOW
-  digitalWrite(pin, HIGH);
+  digitalWrite(pin, off ? LOW : HIGH);
 #else
-  digitalWrite(pin, LOW);
+  digitalWrite(pin, off ? HIGH : LOW);
 #endif
   pinMode(pin, OUTPUT);
   setOut(pin, false);
@@ -216,7 +234,12 @@ uint16_t bacaG3Mv() {
 }
 
 void updateGpio3() {
+  // ADC oneshot mematikan pull-up internal saat inisialisasi channel.
+  // Nyalakan ulang supaya idle benar-benar terangkat (~3,3 V), bukan
+  // mengambang di ~0,3 V yang terbaca sebagai high switch.
+  gpio_pullup_en((gpio_num_t)pinInJauh);
   g3Mv = bacaG3Mv();
+  gpio_pullup_en((gpio_num_t)pinInJauh);
   const Gpio3Level level = klasifikasiG3(g3Mv, g3Level);
   const uint32_t now = millis();
 
@@ -634,9 +657,14 @@ void handleLights() {
     jokPulseEnd = 0;
   }
 
-  // High switch hanya aktif saat lampu Dekat nyala. Kalau hanya Kota yang
-  // nyala, lampu jauh tidak boleh ikut nyala.
-  const bool jauhOut = gDekat && (vJauhSwitch || pHigh);
+  // High switch fisik langsung menyalakan lampu jauh (termasuk saat saklar
+  // Dekat berubah posisi). Switch Jauh dari web hanya berlaku saat Dekat nyala,
+  // supaya lampu Kota saja tidak menyalakan lampu jauh.
+  const bool jauhOut = pHigh || (vJauhSwitch && gDekat);
+
+  // Lampu dekat dan jauh tidak boleh menyala bersamaan: saat high switch
+  // ditekan, dekat padam dan hanya jauh yang menyala.
+  dekatOut = dekatOut && !jauhOut;
 
   setOut(pinKota, gKota);
   setOut(pinDekat, dekatOut);

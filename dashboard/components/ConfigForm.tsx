@@ -51,7 +51,7 @@ export default function ConfigForm({
 }: ConfigFormProps) {
   const baseConfig =
     variant === "vixion"
-      ? { ...DEFAULT_CONFIG, holdStarterMs: 600 }
+      ? { ...DEFAULT_CONFIG, holdStarterMs: 500 }
       : DEFAULT_CONFIG;
   const [form, setForm] = useState<FormValues>(() => toForm(baseConfig));
   const [booleans, setBooleans] = useState<BoolValues>(() => toBooleans(DEFAULT_CONFIG));
@@ -167,7 +167,7 @@ export default function ConfigForm({
             const isVixionBlink =
               variant === "vixion" && field.key === "blinkMs";
             const label = isVixionHold
-              ? "Tahan tombol jauh (starter)"
+              ? "Tahan pass beam (starter)"
               : isVixionBlink
                 ? "Interval kedip jauh"
                 : field.label;

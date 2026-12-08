@@ -90,22 +90,24 @@ sedang ter-flash.
 
 | | Ninja (`firmware/saklar_motor`) | Vixion (`firmware/holder-vixion`) |
 | --- | --- | --- |
-| Tombol | mode lampu 0/1/2 | Kota, Dekat, Jauh (switch) + Pass beam (trigger) |
+| Tombol | mode lampu 0/1/2 | Kota, Dekat, Jauh (switch); Pass beam hanya fisik |
 | Input fisik | Fuel 0, High 1, Beam 3 | Kota 0, Dekat 1, Jauh/Pass 3 (ADC) |
-| Starter | tahan Fuel 500 ms | tahan Pass beam 600 ms (saat semua lampu mati / Dekat ON) |
-| Jok | tahan Beam saat dekat mati | sekali tekan Pass beam = relay jok 1 detik (tahan ≥ 600 ms = starter) |
-| Kedip jauh | tahan Beam saat mode 2 | high switch fisik saat Dekat ON = lampu jauh saja |
+| Starter | tahan Fuel 500 ms | tahan Pass beam ≥ 500 ms (saat lampu Dekat mati) |
+| Jok | tahan Beam saat dekat mati | tap Pass beam = relay jok 500 ms (saat lampu Dekat mati) |
+| Kedip jauh | tahan Beam saat mode 2 | pass beam saat Dekat ON = lampu jauh berkedip |
 
-Aturan Vixion: GPIO3 dibaca ADC dan dipakai dua tombol terpisah — **pass beam
-langsung ke GND (±0 V)** dan **high switch lewat resistor 10k (±0,8 V)**, idle
-±3 V. Dalam kondisi semua lampu mati **atau** lampu Dekat menyala, tekan
-pass beam = pulsa jok 1 detik, tahan ≥ 600 ms = starter (otomatis mati setelah
-4 detik bila tombol macet). High switch menyalakan lampu jauh hanya saat lampu
-Dekat menyala; saat jauh menyala lampu Dekat dipadamkan supaya tidak menyala
-bersamaan. Relay lampu jauh memakai kontak **NO** (diberi sinyal = lampu
-nyala); bila board memakai kontak NC, set `RELAY_JAUH_INVERTED` ke 1. Semua
-timing dihitung di board; `sw.*` di state melaporkan switch, `out.*` melaporkan
-relay, `adc` melaporkan tegangan GPIO3 untuk kalibrasi.
+Aturan Vixion: GPIO3 dibaca ADC dan dipakai dua tombol terpisah — **high switch
+lewat resistor 10k (±0,8 V)** dan **pass beam lewat resistor (±1,5 V; jalur
+langsung GND ±0 V tetap diterima)**, idle ±3 V. Saat lampu Dekat **mati**, tap
+pass beam = pulsa jok 500 ms dan tahan ≥ 500 ms = starter (otomatis mati
+setelah 4 detik bila tombol macet). Saat lampu Dekat **menyala**, pass beam
+membuat lampu jauh berkedip tiap `blinkMs` (passing flash) tanpa memicu
+jok/starter. High switch menyalakan lampu jauh tetap dan memadamkan lampu
+Dekat supaya tidak menyala bersamaan. Relay lampu jauh memakai kontak **NO**
+(diberi sinyal = lampu nyala); bila board memakai kontak NC, set
+`RELAY_JAUH_INVERTED` ke 1. Semua timing dihitung di board; `sw.*` di state
+melaporkan switch, `out.*` melaporkan relay, `adc` melaporkan tegangan GPIO3
+untuk kalibrasi.
 
 ## Jendela WiFi
 

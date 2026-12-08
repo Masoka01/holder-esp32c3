@@ -10,7 +10,7 @@
 //    - Idle       : pull-up internal          -> ~3000 mV
 //
 //  Aturan:
-//    - Dekat mati : pass beam = tap -> jok 1 detik, tahan >= holdStarterMs
+//    - Dekat mati : pass beam = tap -> jok 500 ms, tahan >= holdStarterMs
 //      = starter.
 //    - Dekat nyala: pass beam = lampu jauh berkedip tiap blinkMs.
 //    - High switch: menyalakan lampu jauh tetap; lampu dekat padam.
@@ -128,7 +128,7 @@ unsigned long starterCooldown  = 0;      // millis() terkecil untuk starter lagi
 // ------------------------------------------------------------
 bool          passHeldLast = false;
 unsigned long passStart    = 0;          // millis() saat pass beam mulai ditekan
-unsigned long jokPulseEnd  = 0;          // millis() akhir pulsa jok (1 detik)
+unsigned long jokPulseEnd  = 0;          // millis() akhir pulsa jok (500 ms)
 
 // ------------------------------------------------------------
 //  Publish-on-change
@@ -626,7 +626,7 @@ void handleLights() {
   const uint32_t held = passPressed ? (now - passStart) : 0;
 
   // Pass beam punya dua fungsi tergantung lampu Dekat:
-  //   - Dekat mati : tap = jok 1 detik, tahan >= holdStarterMs = starter.
+  //   - Dekat mati : tap = jok 500 ms, tahan >= holdStarterMs = starter.
   //   - Dekat nyala: pass beam biasa, lampu jauh berkedip tiap S.blinkMs.
   const bool modeJok = !gDekat;
 
@@ -653,7 +653,7 @@ void handleLights() {
     }
     if (passPressEdge && !starterThisPress && !starterOn) {
       jokPulseEnd = now + JOK_PULSE_MS;
-      Serial.println(F("[MOTOR] jok pulsa 1 detik"));
+      Serial.println(F("[MOTOR] jok pulsa 500 ms"));
     }
     jokOn = !starterOn && (int32_t)(jokPulseEnd - now) > 0;
   } else {

@@ -26,8 +26,6 @@ export default function VixionPanel({
   const [optDekat, setOptDekat] = useState<boolean | null>(null);
   const [optJauh, setOptJauh] = useState<boolean | null>(null);
   const [busy, setBusy] = useState<SwitchCmd | null>(null);
-  const [held, setHeld] = useState(false);
-  const pressRef = useRef<Promise<boolean> | null>(null);
   const optTimer = useRef<number | null>(null);
 
   const swKota = state?.sw?.kota ?? state?.out.kota ?? 0;
@@ -85,21 +83,6 @@ export default function VixionPanel({
     const ok = await onLamp(cmd, next ? 1 : 0);
     if (!ok) clearOptimistic();
     setBusy(null);
-  };
-
-  const pressDown = () => {
-    if (disabled || held) return;
-    setHeld(true);
-    pressRef.current = onLamp("pass", 1);
-  };
-
-  const pressUp = async () => {
-    if (!held) return;
-    setHeld(false);
-    // Pastikan pesan "tekan" terkirim lebih dulu supaya urutan MQTT benar.
-    if (pressRef.current) await pressRef.current;
-    pressRef.current = null;
-    await onLamp("pass", 0);
   };
 
   const switchClass = (on: boolean) =>
@@ -167,43 +150,6 @@ export default function VixionPanel({
           </span>
         </button>
       </div>
-
-      <button
-        type="button"
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture?.(event.pointerId);
-          pressDown();
-        }}
-        onPointerUp={pressUp}
-        onPointerCancel={pressUp}
-        onPointerLeave={() => {
-          if (held) pressUp();
-        }}
-        onKeyDown={(event) => {
-          if (event.repeat) return;
-          if (event.key === " " || event.key === "Enter") {
-            event.preventDefault();
-            pressDown();
-          }
-        }}
-        onKeyUp={(event) => {
-          if (event.key === " " || event.key === "Enter") {
-            event.preventDefault();
-            pressUp();
-          }
-        }}
-        disabled={disabled}
-        aria-label="Pass beam — tekan & tahan"
-        className={cn(
-          "mt-2 flex min-h-[56px] w-full touch-none select-none items-center justify-center gap-2 rounded-xl border px-3 py-2 transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-          held
-            ? "border-warn bg-warn text-[#1a1503] shadow-sm shadow-black/30"
-            : "border-line bg-panel2/60 text-ink hover:border-mute/35",
-        )}
-      >
-        <HighBeamIcon className={cn("h-5 w-5", held ? "" : "text-mute")} />
-        <span className="text-sm font-semibold">Pass beam</span>
-      </button>
 
       <div className="mt-2 grid grid-cols-2 gap-2">
         <div

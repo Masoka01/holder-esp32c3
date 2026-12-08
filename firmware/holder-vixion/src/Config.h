@@ -85,10 +85,10 @@ constexpr int      WIFI_EXTEND_MAX_MIN  = 60;
 // Debounce tetap; saklar mekanis motor tidak perlu diubah dari dashboard.
 constexpr uint16_t DEBOUNCE_MS = 30;
 
-// Vixion: tahan tombol Jauh 600 ms = starter (bukan 500 ms seperti Ninja).
-constexpr uint16_t DEFAULT_HOLD_STARTER_MS     = 600;
-// Jok Vixion: sekali tekan = relay nyala 1 detik lalu lepas sendiri.
-constexpr uint16_t JOK_PULSE_MS                = 1000;
+// Vixion: tahan tombol pass beam 500 ms = starter.
+constexpr uint16_t DEFAULT_HOLD_STARTER_MS     = 500;
+// Jok Vixion: sekali tekan = relay nyala 500 ms lalu lepas sendiri.
+constexpr uint16_t JOK_PULSE_MS                = 500;
 constexpr uint16_t DEFAULT_STARTER_COOLDOWN_MS = 1500;
 constexpr uint16_t DEFAULT_BLINK_MS            = 350;
 

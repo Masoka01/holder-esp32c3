@@ -95,10 +95,12 @@ Tombol tbDekat = { pinInDekat, HIGH, HIGH, 0, false, false };
 //  Ambang: high switch = 0 V, pass beam = 10k seri dengan pull-up
 //  internal (~0,4-0,8 V), idle ~3,3 V.
 // ------------------------------------------------------------
-constexpr uint16_t G3_HIGH_MAX_MV = 250;
-constexpr uint16_t G3_PASS_MIN_MV = 350;
-constexpr uint16_t G3_PASS_MAX_MV = 1500;
-constexpr uint16_t G3_IDLE_MIN_MV = 2200;
+// ADC board ini membaca offset ~0,3-0,4 V saat pin sebenarnya 0 V, jadi
+// ambang high dinaikkan. Kalibrasi ulang setelah pull-up eksternal dipasang.
+constexpr uint16_t G3_HIGH_MAX_MV = 450;
+constexpr uint16_t G3_PASS_MIN_MV = 500;
+constexpr uint16_t G3_PASS_MAX_MV = 1300;
+constexpr uint16_t G3_IDLE_MIN_MV = 1500;
 constexpr uint8_t  G3_SAMPLES     = 8;
 // Batas aman: starter tidak boleh menyala terus kalau tombol macet/latching.
 constexpr uint32_t STARTER_MAX_MS = 4000;
@@ -552,7 +554,9 @@ void loop() {
 
   // Saat radio off jangan sentuh WiFi/MQTT sama sekali.
   if (wifiOn) {
-    const bool allowConnect = !(pPass || starterOn);
+    // Jangan kunci koneksi MQTT hanya karena pass beam terbaca; cukup saat
+    // starter sedang aktif. Supaya board tetap bisa dipantau/dirawat.
+    const bool allowConnect = !starterOn;
     netLoop(now, allowConnect);
 
     if (netTakeConnectedFlag()) {

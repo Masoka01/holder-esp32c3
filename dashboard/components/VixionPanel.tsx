@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DeviceState } from "@/lib/device";
 import { cn } from "@/lib/format";
-import { BulbIcon, HighBeamIcon } from "./icons";
+import { BulbIcon, DoorIcon, HighBeamIcon, StarterIcon } from "./icons";
 
 export type LampCmd = "kota" | "dekat" | "jauh" | "pass";
 
@@ -37,6 +37,8 @@ export default function VixionPanel({
   const kotaOn = optKota ?? swKota === 1;
   const dekatOn = optDekat ?? swDekat === 1;
   const jauhOn = optJauh ?? swJauh === 1;
+  const jokOn = state?.out.jok === 1;
+  const starterOn = state?.out.starter === 1;
 
   // State baru dari perangkat menggantikan nilai optimistis.
   useEffect(() => {
@@ -201,10 +203,45 @@ export default function VixionPanel({
       >
         <HighBeamIcon className={cn("h-5 w-5", held ? "" : "text-mute")} />
         <span className="text-sm font-semibold">Pass beam</span>
-        <span className="text-[10px] font-medium opacity-80">
-          {held ? "ditahan" : "dekat mati: jok/starter · nyala: kedip jauh"}
-        </span>
       </button>
+
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <div
+          role="status"
+          aria-label={`Jok ${jokOn ? "aktif" : "nonaktif"}`}
+          className={cn(
+            "flex items-center gap-2 rounded-xl border px-2.5 py-2",
+            jokOn
+              ? "border-warn/40 bg-warn/10 text-warn"
+              : "border-line bg-panel2/60 text-mute",
+          )}
+        >
+          <DoorIcon className="h-4 w-4 shrink-0" />
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-semibold text-ink">Jok</p>
+            <p className="text-[10px] font-bold tracking-wide">{jokOn ? "ON" : "OFF"}</p>
+          </div>
+        </div>
+
+        <div
+          role="status"
+          aria-label={`Starter ${starterOn ? "aktif" : "nonaktif"}`}
+          className={cn(
+            "flex items-center gap-2 rounded-xl border px-2.5 py-2",
+            starterOn
+              ? "border-warn/40 bg-warn/10 text-warn"
+              : "border-line bg-panel2/60 text-mute",
+          )}
+        >
+          <StarterIcon className="h-4 w-4 shrink-0" />
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-semibold text-ink">Starter</p>
+            <p className="text-[10px] font-bold tracking-wide">
+              {starterOn ? "ON" : "OFF"}
+            </p>
+          </div>
+        </div>
+      </div>
 
     </section>
   );

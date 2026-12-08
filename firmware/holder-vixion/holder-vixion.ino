@@ -93,15 +93,13 @@ Tombol tbDekat = { pinInDekat, HIGH, HIGH, 0, false, false };
 
 // ------------------------------------------------------------
 //  GPIO3: dua tombol dibedakan lewat level tegangan (ADC).
-//  Ambang: high switch = 0 V, pass beam = 10k seri dengan pull-up
-//  internal (~0,4-0,8 V), idle ~3,3 V.
+//  Hasil ukur board: pass beam = langsung GND (~0 V),
+//  high switch = 10k seri dengan pull-up internal (~0,8 V), idle ~3 V.
 // ------------------------------------------------------------
-// ADC board ini membaca offset ~0,3-0,4 V saat pin sebenarnya 0 V, jadi
-// ambang high dinaikkan. Kalibrasi ulang setelah pull-up eksternal dipasang.
-constexpr uint16_t G3_HIGH_MAX_MV = 450;
-constexpr uint16_t G3_PASS_MIN_MV = 500;
-constexpr uint16_t G3_PASS_MAX_MV = 1300;
-constexpr uint16_t G3_IDLE_MIN_MV = 1500;
+constexpr uint16_t G3_PASS_MAX_MV = 300;   // pass beam: langsung GND
+constexpr uint16_t G3_FAR_MIN_MV  = 400;   // high switch: lewat resistor
+constexpr uint16_t G3_FAR_MAX_MV  = 1600;
+constexpr uint16_t G3_IDLE_MIN_MV = 2200;
 constexpr uint8_t  G3_SAMPLES     = 8;
 // Batas aman: starter tidak boleh menyala terus kalau tombol macet/latching.
 constexpr uint32_t STARTER_MAX_MS = 4000;
@@ -219,9 +217,9 @@ void initOutput(int pin) {
 // Klasifikasi level GPIO3. Zona abu-abu mempertahankan level sebelumnya
 // supaya pembacaan tidak berkedip di batas ambang.
 Gpio3Level klasifikasiG3(uint16_t mv, Gpio3Level prev) {
-  if (mv <= G3_HIGH_MAX_MV) return G3_FAR;   // high switch: langsung GND
+  if (mv <= G3_PASS_MAX_MV) return G3_PASS;   // pass beam: langsung GND
   if (mv >= G3_IDLE_MIN_MV) return G3_IDLE;
-  if (mv >= G3_PASS_MIN_MV && mv <= G3_PASS_MAX_MV) return G3_PASS;
+  if (mv >= G3_FAR_MIN_MV && mv <= G3_FAR_MAX_MV) return G3_FAR;  // high switch: resistor
   return prev;
 }
 

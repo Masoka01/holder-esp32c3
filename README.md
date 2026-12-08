@@ -96,9 +96,9 @@ sedang ter-flash.
 | Jok | tahan Beam saat dekat mati | sekali tekan Pass beam = relay jok 1 detik (tahan ≥ 600 ms = starter) |
 | Kedip jauh | tahan Beam saat mode 2 | high switch fisik saat Dekat ON = lampu jauh saja |
 
-Aturan Vixion: GPIO3 dibaca ADC dan dipakai dua tombol terpisah — **high
-switch langsung ke GND (±0 V)** dan **pass beam lewat resistor 10k (±0,6 V)**,
-idle ±3 V. Dalam kondisi semua lampu mati **atau** lampu Dekat menyala, tekan
+Aturan Vixion: GPIO3 dibaca ADC dan dipakai dua tombol terpisah — **pass beam
+langsung ke GND (±0 V)** dan **high switch lewat resistor 10k (±0,8 V)**, idle
+±3 V. Dalam kondisi semua lampu mati **atau** lampu Dekat menyala, tekan
 pass beam = pulsa jok 1 detik, tahan ≥ 600 ms = starter (otomatis mati setelah
 4 detik bila tombol macet). High switch menyalakan lampu jauh hanya saat lampu
 Dekat menyala; saat jauh menyala lampu Dekat dipadamkan supaya tidak menyala

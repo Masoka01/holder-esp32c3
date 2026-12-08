@@ -102,11 +102,10 @@ langsung ke GND (±0 V)** dan **high switch lewat resistor 10k (±0,8 V)**, idle
 pass beam = pulsa jok 1 detik, tahan ≥ 600 ms = starter (otomatis mati setelah
 4 detik bila tombol macet). High switch menyalakan lampu jauh hanya saat lampu
 Dekat menyala; saat jauh menyala lampu Dekat dipadamkan supaya tidak menyala
-bersamaan. Kanal relay lampu jauh terpasang normally-closed, sehingga output-nya
-dibalik di firmware (`RELAY_JAUH_INVERTED`); bila kabel lampu dipindah ke
-terminal NO, set konstanta itu ke 0. Semua timing dihitung di board; `sw.*` di
-state melaporkan switch, `out.*` melaporkan relay, `adc` melaporkan tegangan
-GPIO3 untuk kalibrasi.
+bersamaan. Relay lampu jauh memakai kontak **NO** (diberi sinyal = lampu
+nyala); bila board memakai kontak NC, set `RELAY_JAUH_INVERTED` ke 1. Semua
+timing dihitung di board; `sw.*` di state melaporkan switch, `out.*` melaporkan
+relay, `adc` melaporkan tegangan GPIO3 untuk kalibrasi.
 
 ## Jendela WiFi
 

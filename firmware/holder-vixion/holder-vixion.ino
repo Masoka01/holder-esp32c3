@@ -168,10 +168,10 @@ void onNetMessage(const char *topic, const uint8_t *payload,
 // ============================================================
 //  Helper relay
 // ============================================================
-// Kanal relay lampu jauh terpasang terbalik: lampu menyala saat relay mati
-// (kabel lampu kemungkinan di terminal NC). Inversi hanya pin ini supaya
-// lampu jauh mati saat idle dan menyala saat high switch ditekan.
-#define RELAY_JAUH_INVERTED 1
+// Kanal relay lampu jauh memakai kontak NO: relay diberi sinyal = lampu nyala.
+// (Sebelumnya sempat dibalik karena pembacaan idle ADC salah; setelah pull-up
+// diperbaiki, polaritas normal ini yang benar.)
+#define RELAY_JAUH_INVERTED 0
 
 void setOut(int pin, bool on) {
   bool logical = on;

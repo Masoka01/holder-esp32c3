@@ -90,7 +90,7 @@ constexpr uint16_t DEFAULT_HOLD_STARTER_MS     = 600;
 // Jok Vixion: sekali tekan = relay nyala 1 detik lalu lepas sendiri.
 constexpr uint16_t JOK_PULSE_MS                = 1000;
 constexpr uint16_t DEFAULT_STARTER_COOLDOWN_MS = 1500;
-constexpr uint16_t DEFAULT_BLINK_MS            = 120;
+constexpr uint16_t DEFAULT_BLINK_MS            = 350;
 
 constexpr uint16_t MIN_HOLD_STARTER_MS     = 200;
 constexpr uint16_t MAX_HOLD_STARTER_MS     = 2000;

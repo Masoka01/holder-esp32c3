@@ -5,15 +5,15 @@
 //  Dashboard hanya punya 3 tombol: Kota, Dekat, Jauh.
 //
 //  GPIO3 dipakai dua tombol yang dipisah lewat resistor (dibaca ADC):
-//    - High switch: langsung ke GND           -> ~0 mV
-//    - Pass beam  : lewat resistor 10k ke GND -> ~600 mV
-//    - Idle       : pull-up internal          -> ~3300 mV
+//    - Pass beam  : langsung ke GND           -> ~0 mV
+//    - High switch: lewat resistor 10k ke GND -> ~800 mV
+//    - Idle       : pull-up internal          -> ~3000 mV
 //
 //  Aturan:
-//    - Pass beam: saat semua lampu mati atau Dekat nyala, tekan = pulsa jok
-//      1 detik, tahan >= holdStarterMs = starter.
-//    - High switch: menyalakan lampu jauh konstan saat Kota/Dekat nyala.
-//    - Keduanya terpisah, jadi high switch tidak pernah memicu starter.
+//    - Dekat mati : pass beam = tap -> jok 1 detik, tahan >= holdStarterMs
+//      = starter.
+//    - Dekat nyala: pass beam = lampu jauh berkedip tiap blinkMs.
+//    - High switch: menyalakan lampu jauh tetap; lampu dekat padam.
 //
 //  Kota & Dekat bisa dari saklar fisik (level) atau perintah dashboard
 //  (toggle). Dekat ON otomatis menyalakan Kota.
@@ -93,14 +93,16 @@ Tombol tbDekat = { pinInDekat, HIGH, HIGH, 0, false, false };
 
 // ------------------------------------------------------------
 //  GPIO3: dua tombol dibedakan lewat level tegangan (ADC).
-//  Hasil ukur board: pass beam = langsung GND (~0 V),
-//  high switch = 10k seri dengan pull-up internal (~0,8 V), idle ~3 V.
+//  Hasil ukur board:
+//    - High switch : ~0,8 V (lewat resistor)
+//    - Pass beam   : ~1,5 V (lewat resistor, nilai berbeda)
+//    - Idle        : ~3,0 V (pull-up internal)
 // ------------------------------------------------------------
-constexpr uint16_t G3_PASS_MAX_MV = 300;   // pass beam: langsung GND
-constexpr uint16_t G3_FAR_MIN_MV  = 400;   // high switch: lewat resistor
-constexpr uint16_t G3_FAR_MAX_MV  = 1600;
-constexpr uint16_t G3_IDLE_MIN_MV = 2200;
-constexpr uint8_t  G3_SAMPLES     = 8;
+constexpr uint16_t G3_PASS_LOW_MAX_MV = 300;   // pass yang langsung GND
+constexpr uint16_t G3_FAR_MIN_MV      = 350;   // high switch (~0,8 V)
+constexpr uint16_t G3_PASS_MIN_MV     = 1150;  // pass beam (~1,5 V)
+constexpr uint16_t G3_IDLE_MIN_MV     = 2300;
+constexpr uint8_t  G3_SAMPLES         = 8;
 // Batas aman: starter tidak boleh menyala terus kalau tombol macet/latching.
 constexpr uint32_t STARTER_MAX_MS = 4000;
 
@@ -217,10 +219,11 @@ void initOutput(int pin) {
 // Klasifikasi level GPIO3. Zona abu-abu mempertahankan level sebelumnya
 // supaya pembacaan tidak berkedip di batas ambang.
 Gpio3Level klasifikasiG3(uint16_t mv, Gpio3Level prev) {
-  if (mv <= G3_PASS_MAX_MV) return G3_PASS;   // pass beam: langsung GND
-  if (mv >= G3_IDLE_MIN_MV) return G3_IDLE;
-  if (mv >= G3_FAR_MIN_MV && mv <= G3_FAR_MAX_MV) return G3_FAR;  // high switch: resistor
-  return prev;
+  if (mv >= G3_IDLE_MIN_MV) return G3_IDLE;      // idle ~3,0 V
+  if (mv >= G3_PASS_MIN_MV) return G3_PASS;      // pass beam ~1,5 V
+  if (mv >= G3_FAR_MIN_MV) return G3_FAR;        // high switch ~0,8 V
+  if (mv <= G3_PASS_LOW_MAX_MV) return G3_PASS;  // pass yang langsung GND
+  return prev;                                   // zona abu-abu
 }
 
 uint16_t bacaG3Mv() {
@@ -622,13 +625,15 @@ void handleLights() {
 
   const uint32_t held = passPressed ? (now - passStart) : 0;
 
-  // Starter dibatalkan kalau masuk mode lampu Kota saja.
-  if (starterOn && gKota && !gDekat) {
-    matikanStarter("lampu kota dinyalakan");
-  }
+  // Pass beam punya dua fungsi tergantung lampu Dekat:
+  //   - Dekat mati : tap = jok 1 detik, tahan >= holdStarterMs = starter.
+  //   - Dekat nyala: pass beam biasa, lampu jauh berkedip tiap S.blinkMs.
+  const bool modeJok = !gDekat;
 
-  // Pass beam: jok/starter saat semua lampu mati atau Dekat nyala.
-  const bool modeJok = (!gKota && !gDekat) || gDekat;
+  // Kalau lampu Dekat dinyalakan saat starter masih aktif, hentikan starter.
+  if (starterOn && gDekat) {
+    matikanStarter("lampu dekat dinyalakan");
+  }
 
   bool jokOn    = false;
   bool dekatOut = gDekat;
@@ -655,14 +660,19 @@ void handleLights() {
     jokPulseEnd = 0;
   }
 
-  // High switch fisik langsung menyalakan lampu jauh (termasuk saat saklar
-  // Dekat berubah posisi). Switch Jauh dari web hanya berlaku saat Dekat nyala,
-  // supaya lampu Kota saja tidak menyalakan lampu jauh.
-  const bool jauhOut = pHigh || (vJauhSwitch && gDekat);
+  // Lampu jauh: high switch / switch web = nyala tetap. Saat Dekat nyala,
+  // pass beam membuat lampu jauh berkedip (passing flash).
+  const bool farSteady = pHigh || (vJauhSwitch && gDekat);
+  bool passBlink = false;
+  if (gDekat && passPressed && !farSteady) {
+    const uint32_t interval = S.blinkMs > 0 ? S.blinkMs : DEFAULT_BLINK_MS;
+    passBlink = (((now - passStart) / interval) % 2) == 0;
+  }
+  const bool jauhOut = farSteady || passBlink;
 
-  // Lampu dekat dan jauh tidak boleh menyala bersamaan: saat high switch
-  // ditekan, dekat padam dan hanya jauh yang menyala.
-  dekatOut = dekatOut && !jauhOut;
+  // Saat jauh nyala tetap (high switch), dekat padam. Saat hanya kedip pass
+  // beam, dekat tetap menyala.
+  dekatOut = dekatOut && !farSteady;
 
   setOut(pinKota, gKota);
   setOut(pinDekat, dekatOut);

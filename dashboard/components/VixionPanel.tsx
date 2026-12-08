@@ -202,7 +202,7 @@ export default function VixionPanel({
         <HighBeamIcon className={cn("h-5 w-5", held ? "" : "text-mute")} />
         <span className="text-sm font-semibold">Pass beam</span>
         <span className="text-[10px] font-medium opacity-80">
-          {held ? "ditahan" : "tap jok · tahan starter"}
+          {held ? "ditahan" : "dekat mati: jok/starter · nyala: kedip jauh"}
         </span>
       </button>
 

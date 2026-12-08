@@ -158,17 +158,24 @@ export default function ConfigForm({
             variant === "vixion" ? "sm:grid-cols-2" : "sm:grid-cols-3",
           )}
         >
-          {(variant === "vixion"
-            ? NUMERIC_FIELDS.filter((field) => field.key !== "blinkMs")
-            : NUMERIC_FIELDS
-          ).map((field) => {
+          {NUMERIC_FIELDS.map((field) => {
             const error = errors[field.key];
             const inputId = `cfg-${field.key}`;
             const errorId = `${inputId}-error`;
             const isVixionHold =
               variant === "vixion" && field.key === "holdStarterMs";
-            const label = isVixionHold ? "Tahan tombol jauh (starter)" : field.label;
-            const hint = isVixionHold ? "jok < ini · starter ≥ ini" : field.hint;
+            const isVixionBlink =
+              variant === "vixion" && field.key === "blinkMs";
+            const label = isVixionHold
+              ? "Tahan tombol jauh (starter)"
+              : isVixionBlink
+                ? "Interval kedip jauh"
+                : field.label;
+            const hint = isVixionHold
+              ? "jok < ini · starter ≥ ini"
+              : isVixionBlink
+                ? "pass beam saat dekat nyala"
+                : field.hint;
             return (
               <div key={field.key} className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-2">

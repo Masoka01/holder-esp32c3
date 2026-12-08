@@ -100,6 +100,8 @@ constexpr uint16_t G3_PASS_MIN_MV = 350;
 constexpr uint16_t G3_PASS_MAX_MV = 1500;
 constexpr uint16_t G3_IDLE_MIN_MV = 2200;
 constexpr uint8_t  G3_SAMPLES     = 8;
+// Batas aman: starter tidak boleh menyala terus kalau tombol macet/latching.
+constexpr uint32_t STARTER_MAX_MS = 4000;
 
 enum Gpio3Level : uint8_t { G3_IDLE, G3_PASS, G3_FAR };
 
@@ -607,6 +609,10 @@ void handleLights() {
   bool dekatOut = gDekat;
 
   if (modeJok) {
+    if (starterOn && held >= STARTER_MAX_MS) {
+      starterThisPress = true;  // jangan ulang sampai tombol dilepas
+      matikanStarter("batas waktu starter");
+    }
     if (passPressed && !starterThisPress && !starterOn &&
         held >= S.holdStarterMs && siapStarter()) {
       starterThisPress = true;

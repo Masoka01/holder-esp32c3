@@ -22,7 +22,7 @@ const INPUTS_VIXION: WiringInput[] = [
   {
     label: "Pass beam / High",
     gpio: 3,
-    note: "satu pin, dua level: pass 0 V · high lewat resistor",
+    note: "satu pin, dua level: high 0 V · pass lewat resistor",
   },
 ];
 
@@ -110,10 +110,10 @@ export default function WiringCard({ variant = "ninja" }: { variant?: "ninja" | 
         </p>
         {variant === "vixion" ? (
           <p className="text-[10.5px] leading-relaxed text-mute">
-            GPIO3 dibaca ADC: pass beam langsung ke GND (±0 V) dan high switch
+            GPIO3 dibaca ADC: high switch langsung ke GND (±0 V) dan pass beam
             lewat resistor (±0,6 V). Pass beam = jok 1 detik / starter; high
             switch = lampu jauh konstan saat Kota/Dekat nyala. Keduanya tidak
-            saling memicu.
+            saling memicu (pass beam tidak terbaca saat high switch menyatu ke GND).
           </p>
         ) : null}
       </div>

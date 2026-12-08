@@ -5,9 +5,9 @@
 //  Dashboard hanya punya 3 tombol: Kota, Dekat, Jauh.
 //
 //  GPIO3 dipakai dua tombol yang dipisah lewat resistor (dibaca ADC):
-//    - Pass beam : langsung ke GND          -> ~0 mV
-//    - High switch: lewat resistor 10k ke GND -> ~600 mV
-//    - Idle      : pull-up internal          -> ~3300 mV
+//    - High switch: langsung ke GND           -> ~0 mV
+//    - Pass beam  : lewat resistor 10k ke GND -> ~600 mV
+//    - Idle       : pull-up internal          -> ~3300 mV
 //
 //  Aturan:
 //    - Pass beam: saat semua lampu mati atau Dekat nyala, tekan = pulsa jok
@@ -92,12 +92,12 @@ Tombol tbDekat = { pinInDekat, HIGH, HIGH, 0, false, false };
 
 // ------------------------------------------------------------
 //  GPIO3: dua tombol dibedakan lewat level tegangan (ADC).
-//  Ambang ini cocok untuk pass beam = 0 V dan high switch = 10k seri
-//  dengan pull-up internal (~0,4-0,8 V). Idle ~3,3 V.
+//  Ambang: high switch = 0 V, pass beam = 10k seri dengan pull-up
+//  internal (~0,4-0,8 V), idle ~3,3 V.
 // ------------------------------------------------------------
-constexpr uint16_t G3_PASS_MAX_MV = 250;
-constexpr uint16_t G3_FAR_MIN_MV  = 350;
-constexpr uint16_t G3_FAR_MAX_MV  = 1500;
+constexpr uint16_t G3_HIGH_MAX_MV = 250;
+constexpr uint16_t G3_PASS_MIN_MV = 350;
+constexpr uint16_t G3_PASS_MAX_MV = 1500;
 constexpr uint16_t G3_IDLE_MIN_MV = 2200;
 constexpr uint8_t  G3_SAMPLES     = 8;
 
@@ -197,9 +197,9 @@ void initOutput(int pin) {
 // Klasifikasi level GPIO3. Zona abu-abu mempertahankan level sebelumnya
 // supaya pembacaan tidak berkedip di batas ambang.
 Gpio3Level klasifikasiG3(uint16_t mv, Gpio3Level prev) {
-  if (mv <= G3_PASS_MAX_MV) return G3_PASS;
+  if (mv <= G3_HIGH_MAX_MV) return G3_FAR;   // high switch: langsung GND
   if (mv >= G3_IDLE_MIN_MV) return G3_IDLE;
-  if (mv >= G3_FAR_MIN_MV && mv <= G3_FAR_MAX_MV) return G3_FAR;
+  if (mv >= G3_PASS_MIN_MV && mv <= G3_PASS_MAX_MV) return G3_PASS;
   return prev;
 }
 

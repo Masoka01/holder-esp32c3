@@ -91,16 +91,22 @@ sedang ter-flash.
 | | Ninja (`firmware/saklar_motor`) | Vixion (`firmware/holder-vixion`) |
 | --- | --- | --- |
 | Tombol | mode lampu 0/1/2 | Kota, Dekat, Jauh (switch) + Pass beam (trigger) |
-| Input fisik | Fuel 0, High 1, Beam 3 | Kota 0, Dekat 1, Jauh 3 |
-| Starter | tahan Fuel 500 ms | tahan Pass beam 600 ms (saat semua lampu mati) |
+| Input fisik | Fuel 0, High 1, Beam 3 | Kota 0, Dekat 1, Jauh/Pass 3 (ADC) |
+| Starter | tahan Fuel 500 ms | tahan Pass beam 600 ms (saat semua lampu mati / Dekat ON) |
 | Jok | tahan Beam saat dekat mati | sekali tekan Pass beam = relay jok 1 detik (tahan ≥ 600 ms = starter) |
-| Kedip jauh | tahan Beam saat mode 2 | tahan Pass beam saat Dekat ON |
+| Kedip jauh | tahan Beam saat mode 2 | high switch fisik saat Dekat ON = lampu jauh saja |
 
-Aturan Vixion (GPIO3 = lampu jauh): saat semua lampu mati **atau** lampu Dekat
-menyala, tekan GPIO3 = pulsa jok 1 detik, tahan ≥ 600 ms = starter. Lampu Kota
-dan Dekat tidak terpengaruh. Perilaku lampu jauh saat hanya Kota menyala masih
-sementara dan akan dibenahi. Semua timing dihitung di board; `sw.*` di state
-melaporkan switch, `out.*` melaporkan relay.
+Aturan Vixion: GPIO3 dibaca ADC dan dipakai dua tombol terpisah — **high
+switch langsung ke GND (±0 V)** dan **pass beam lewat resistor 10k (±0,6 V)**,
+idle ±3 V. Dalam kondisi semua lampu mati **atau** lampu Dekat menyala, tekan
+pass beam = pulsa jok 1 detik, tahan ≥ 600 ms = starter (otomatis mati setelah
+4 detik bila tombol macet). High switch menyalakan lampu jauh hanya saat lampu
+Dekat menyala; saat jauh menyala lampu Dekat dipadamkan supaya tidak menyala
+bersamaan. Kanal relay lampu jauh terpasang normally-closed, sehingga output-nya
+dibalik di firmware (`RELAY_JAUH_INVERTED`); bila kabel lampu dipindah ke
+terminal NO, set konstanta itu ke 0. Semua timing dihitung di board; `sw.*` di
+state melaporkan switch, `out.*` melaporkan relay, `adc` melaporkan tegangan
+GPIO3 untuk kalibrasi.
 
 ## Jendela WiFi
 

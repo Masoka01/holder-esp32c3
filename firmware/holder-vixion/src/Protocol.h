@@ -15,7 +15,9 @@ struct StateSnapshot {
 
   bool inFuel = false;
   bool inHigh = false;
-  bool inBeam = false;
+  bool inBeam = false;   // pass beam (GPIO3, level 0 V)
+  bool inFar  = false;   // high switch (GPIO3, level lewat resistor)
+  uint16_t adcMv = 0;    // tegangan GPIO3 (mV) untuk kalibrasi
 
   // Saklar yang diperintahkan dashboard (switch), terpisah dari relay.
   bool swKota  = false;

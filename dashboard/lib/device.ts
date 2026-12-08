@@ -8,6 +8,8 @@ export interface DeviceInputs {
   fuel: Bit;
   high: Bit;
   beam: Bit;
+  /** High switch terpisah (GPIO3 lewat resistor). Firmware baru. */
+  far?: Bit;
 }
 
 export interface DeviceOutputs {
@@ -26,6 +28,8 @@ export interface DeviceState {
   start: number;
   /** Detik tersisa jendela WiFi; 0 = radio mati. Hilang di firmware lama. */
   wifiS?: number;
+  /** Tegangan GPIO3 dalam mV untuk kalibrasi pass beam vs high switch. */
+  adc?: number;
   in: DeviceInputs;
   out: DeviceOutputs;
   /** Saklar yang diperintahkan dashboard (firmware Vixion). */
@@ -158,10 +162,15 @@ export function parseDeviceState(raw: unknown): DeviceState | null {
       typeof src.wifiS === "number" && Number.isFinite(src.wifiS)
         ? Math.max(0, Math.floor(src.wifiS))
         : undefined,
+    adc:
+      typeof src.adc === "number" && Number.isFinite(src.adc)
+        ? Math.max(0, Math.round(src.adc))
+        : undefined,
     in: {
       fuel: asBit(input.fuel),
       high: asBit(input.high),
       beam: asBit(input.beam),
+      far: asBit(input.far),
     },
     out: {
       kota: asBit(output.kota),

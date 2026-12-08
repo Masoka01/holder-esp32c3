@@ -89,11 +89,13 @@ size_t protocolBuildState(char *out, size_t outSize, const StateSnapshot &s) {
   doc["wifiS"] = s.wifiSec;
   doc["mode"]  = s.mode;
   doc["start"] = s.start ? 1 : 0;
+  doc["adc"]   = s.adcMv;
 
   JsonObject in = doc["in"].to<JsonObject>();
   in["fuel"] = s.inFuel ? 1 : 0;
   in["high"] = s.inHigh ? 1 : 0;
   in["beam"] = s.inBeam ? 1 : 0;
+  in["far"]  = s.inFar ? 1 : 0;
 
   JsonObject sw = doc["sw"].to<JsonObject>();
   sw["kota"]  = s.swKota ? 1 : 0;

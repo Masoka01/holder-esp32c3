@@ -4,14 +4,16 @@
 //  Tiga input (sama seperti Ninja): Kota 0 | Dekat 1 | Jauh 3
 //  Dashboard hanya punya 3 tombol: Kota, Dekat, Jauh.
 //
-//  Aturan tombol Pass beam (GPIO3, momentary tekan-tahan):
-//    - Kota OFF & Dekat OFF : tekan = pulsa jok 1 detik
-//                             tahan >= holdStarterMs = starter
-//    - Dekat ON             : sama seperti semua lampu mati (jok/starter)
-//    - Kota saja            : sementara switch jauh (akan dibenahi)
-//  GPIO3 = input lampu jauh (high switch). Karena hanya satu pin, fungsi
-//  jok/starter dipicu dari pin yang sama saat lampu mati atau Dekat nyala.
-//  Perilaku lampu jauh saat Kota saja masih sementara dan akan dibenahi.
+//  GPIO3 dipakai dua tombol yang dipisah lewat resistor (dibaca ADC):
+//    - Pass beam : langsung ke GND          -> ~0 mV
+//    - High switch: lewat resistor 10k ke GND -> ~600 mV
+//    - Idle      : pull-up internal          -> ~3300 mV
+//
+//  Aturan:
+//    - Pass beam: saat semua lampu mati atau Dekat nyala, tekan = pulsa jok
+//      1 detik, tahan >= holdStarterMs = starter.
+//    - High switch: menyalakan lampu jauh konstan saat Kota/Dekat nyala.
+//    - Keduanya terpisah, jadi high switch tidak pernah memicu starter.
 //
 //  Kota & Dekat bisa dari saklar fisik (level) atau perintah dashboard
 //  (toggle). Dekat ON otomatis menyalakan Kota.
@@ -87,7 +89,27 @@ struct Tombol {
 
 Tombol tbKota  = { pinInKota, HIGH, HIGH, 0, false, false };
 Tombol tbDekat = { pinInDekat, HIGH, HIGH, 0, false, false };
-Tombol tbJauh  = { pinInJauh, HIGH, HIGH, 0, false, false };
+
+// ------------------------------------------------------------
+//  GPIO3: dua tombol dibedakan lewat level tegangan (ADC).
+//  Ambang ini cocok untuk pass beam = 0 V dan high switch = 10k seri
+//  dengan pull-up internal (~0,4-0,8 V). Idle ~3,3 V.
+// ------------------------------------------------------------
+constexpr uint16_t G3_PASS_MAX_MV = 250;
+constexpr uint16_t G3_FAR_MIN_MV  = 350;
+constexpr uint16_t G3_FAR_MAX_MV  = 1500;
+constexpr uint16_t G3_IDLE_MIN_MV = 2200;
+constexpr uint8_t  G3_SAMPLES     = 8;
+
+enum Gpio3Level : uint8_t { G3_IDLE, G3_PASS, G3_FAR };
+
+Gpio3Level g3Level    = G3_IDLE;  // level stabil setelah debounce
+Gpio3Level g3RawLevel = G3_IDLE;  // level sampel terakhir
+uint32_t   g3RawSince = 0;
+uint16_t   g3Mv       = 0;
+bool       pPass      = false;    // pass beam ditekan (level 0 V)
+bool       pHigh      = false;    // high switch aktif (level ~0,6 V)
+bool       g3SawIdle  = false;    // pengaman: jangan picu jok sebelum idle terbaca
 
 // ------------------------------------------------------------
 //  State starter
@@ -99,11 +121,9 @@ unsigned long starterCooldown  = 0;      // millis() terkecil untuk starter lagi
 // ------------------------------------------------------------
 //  State tekan-tahan jauh + kedip
 // ------------------------------------------------------------
-bool          jauhHeldLast = false;
-unsigned long jauhStart    = 0;          // millis() saat jauh mulai ditekan
+bool          passHeldLast = false;
+unsigned long passStart    = 0;          // millis() saat pass beam mulai ditekan
 unsigned long jokPulseEnd  = 0;          // millis() akhir pulsa jok (1 detik)
-bool          jauhBlink    = false;
-unsigned long lastBlink    = 0;
 
 // ------------------------------------------------------------
 //  Publish-on-change
@@ -124,6 +144,7 @@ void setOut(int pin, bool on);
 void initOutput(int pin);
 void initTombol(Tombol &t);
 void bacaTombol(Tombol &t);
+void updateGpio3();
 bool outState(int pin);
 bool siapStarter();
 void matikanStarter(const char *alasan);
@@ -171,6 +192,49 @@ void initOutput(int pin) {
 #endif
   pinMode(pin, OUTPUT);
   setOut(pin, false);
+}
+
+// Klasifikasi level GPIO3. Zona abu-abu mempertahankan level sebelumnya
+// supaya pembacaan tidak berkedip di batas ambang.
+Gpio3Level klasifikasiG3(uint16_t mv, Gpio3Level prev) {
+  if (mv <= G3_PASS_MAX_MV) return G3_PASS;
+  if (mv >= G3_IDLE_MIN_MV) return G3_IDLE;
+  if (mv >= G3_FAR_MIN_MV && mv <= G3_FAR_MAX_MV) return G3_FAR;
+  return prev;
+}
+
+uint16_t bacaG3Mv() {
+  uint32_t sum = 0;
+  for (uint8_t i = 0; i < G3_SAMPLES; i++) {
+    sum += analogReadMilliVolts(pinInJauh);
+  }
+  return (uint16_t)(sum / G3_SAMPLES);
+}
+
+void updateGpio3() {
+  g3Mv = bacaG3Mv();
+  const Gpio3Level level = klasifikasiG3(g3Mv, g3Level);
+  const uint32_t now = millis();
+
+  if (level != g3RawLevel) {
+    g3RawLevel = level;
+    g3RawSince = now;
+  }
+
+  if (g3RawLevel != g3Level && (now - g3RawSince) >= DEBOUNCE_MS) {
+    g3Level = g3RawLevel;
+    Serial.printf("[BTN] gpio3 %s (%u mV)\n",
+                  g3Level == G3_PASS ? "PASS BEAM"
+                  : g3Level == G3_FAR ? "HIGH"
+                                      : "idle",
+                  (unsigned)g3Mv);
+  }
+
+  if (g3Level == G3_IDLE) g3SawIdle = true;
+  // Kalau pull-up tidak terbaca (mis. pin mengambang di 0 V), jangan pernah
+  // menganggap pass beam ditekan sampai idle benar-benar terlihat sekali.
+  pPass = g3SawIdle && (g3Level == G3_PASS);
+  pHigh = (g3Level == G3_FAR);
 }
 
 void initTombol(Tombol &t) {
@@ -231,7 +295,9 @@ void buildStateSnapshot(StateSnapshot &s) {
 
   s.inFuel = (digitalRead(pinInKota) == LOW);
   s.inHigh = (digitalRead(pinInDekat) == LOW);
-  s.inBeam = (digitalRead(pinInJauh) == LOW);
+  s.inBeam = pPass;   // pass beam (level 0 V)
+  s.inFar  = pHigh;   // high switch (level lewat resistor)
+  s.adcMv  = g3Mv;
 
   s.swKota  = vKota;
   s.swDekat = vDekat;
@@ -252,6 +318,7 @@ uint32_t stateFingerprint(const StateSnapshot &s) {
   fp |= (uint32_t)s.inFuel << 3;
   fp |= (uint32_t)s.inHigh << 4;
   fp |= (uint32_t)s.inBeam << 5;
+  fp |= (uint32_t)s.inFar << 11;
   fp |= (uint32_t)s.outKota << 6;
   fp |= (uint32_t)s.outDekat << 7;
   fp |= (uint32_t)s.outJauh << 8;
@@ -377,8 +444,6 @@ void handleCmd(const uint8_t *payload, unsigned int length) {
   }
 
   if (strcmp(cmd, "pass") == 0) {
-    // Jangan paksa jauhHeldLast=false di sini: kalau saklar fisik masih
-    // LOW, handleLights akan menganggapnya tepi tekan baru (jok palsu).
     vPass = (value != 0);
     handleLights();
     publishStateNow();
@@ -427,7 +492,12 @@ void setup() {
 
   initTombol(tbKota);
   initTombol(tbDekat);
-  initTombol(tbJauh);
+
+  // GPIO3 dibaca sebagai ADC (pass beam vs high switch).
+  analogReadResolution(12);
+  analogSetAttenuation(ADC_11db);
+  pinMode(pinInJauh, INPUT_PULLUP);
+  updateGpio3();
 
   // Muat setelan dari NVS (magic + versi menjaga data rusak).
   S = settingsLoad();
@@ -445,8 +515,7 @@ void setup() {
   setOut(pinStarter, false);
   starterOn = false;
   starterThisPress = false;
-  jauhBlink = false;
-  jauhHeldLast = false;
+  passHeldLast = false;
   jokPulseEnd = 0;
 
   Serial.println(F("=============================="));
@@ -481,8 +550,7 @@ void loop() {
 
   // Saat radio off jangan sentuh WiFi/MQTT sama sekali.
   if (wifiOn) {
-    const bool allowConnect =
-        !(digitalRead(pinInJauh) == LOW || starterOn);
+    const bool allowConnect = !(pPass || starterOn);
     netLoop(now, allowConnect);
 
     if (netTakeConnectedFlag()) {
@@ -500,53 +568,46 @@ void loop() {
 void handleLights() {
   bacaTombol(tbKota);
   bacaTombol(tbDekat);
-  bacaTombol(tbJauh);
+  updateGpio3();  // GPIO3: pass beam (0 V) vs high switch (~0,6 V)
 
   const bool pKota  = (digitalRead(pinInKota) == LOW);
   const bool pDekat = (digitalRead(pinInDekat) == LOW);
-  const bool pJauh  = (digitalRead(pinInJauh) == LOW);
 
   // Dekat tidak pernah menyala tanpa Kota.
   gDekat = (pDekat || vDekat);
   gKota  = (pKota || vKota || gDekat);
 
-  const bool jauhPressed = pJauh || vPass;
+  const bool passPressed = pPass || vPass;  // hanya pass beam
   const uint32_t now = millis();
-  const bool jauhPressEdge = jauhPressed && !jauhHeldLast;
+  const bool passPressEdge = passPressed && !passHeldLast;
 
-  // Transisi tekan / lepas GPIO3 (high switch / pass beam).
-  if (jauhPressEdge) {
-    jauhStart        = now;
+  // Transisi tekan / lepas pass beam.
+  if (passPressEdge) {
+    passStart        = now;
     starterThisPress = false;
-    jauhBlink        = false;
   }
-  if (!jauhPressed && jauhHeldLast) {
-    matikanStarter("tombol jauh dilepas");
+  if (!passPressed && passHeldLast) {
+    matikanStarter("pass beam dilepas");
     starterThisPress = false;
-    jauhBlink        = false;
-    Serial.println(F("[MOTOR] jauh dilepas"));
+    Serial.println(F("[MOTOR] pass dilepas"));
   }
-  jauhHeldLast = jauhPressed;
+  passHeldLast = passPressed;
 
-  const uint32_t held = jauhPressed ? (now - jauhStart) : 0;
+  const uint32_t held = passPressed ? (now - passStart) : 0;
 
-  // Starter dibatalkan hanya kalau masuk mode lampu Kota saja.
+  // Starter dibatalkan kalau masuk mode lampu Kota saja.
   if (starterOn && gKota && !gDekat) {
     matikanStarter("lampu kota dinyalakan");
   }
 
-  // Aturan GPIO3 (sesuai permintaan):
-  //   - semua lampu mati  -> tekan = jok 1 detik, tahan >= 600 ms = starter
-  //   - lampu Dekat nyala -> sama persis seperti semua lampu mati
-  //   - lampu Kota saja   -> sementara mengikuti switch jauh (dibenahi nanti)
+  // Pass beam: jok/starter saat semua lampu mati atau Dekat nyala.
   const bool modeJok = (!gKota && !gDekat) || gDekat;
 
   bool jokOn    = false;
   bool dekatOut = gDekat;
-  bool jauhOut  = false;
 
   if (modeJok) {
-    if (jauhPressed && !starterThisPress && !starterOn &&
+    if (passPressed && !starterThisPress && !starterOn &&
         held >= S.holdStarterMs && siapStarter()) {
       starterThisPress = true;
       starterOn        = true;
@@ -554,16 +615,18 @@ void handleLights() {
       setOut(pinStarter, true);
       Serial.println(F("[MOTOR] starter ON"));
     }
-    if (jauhPressEdge && !starterThisPress && !starterOn) {
+    if (passPressEdge && !starterThisPress && !starterOn) {
       jokPulseEnd = now + JOK_PULSE_MS;
       Serial.println(F("[MOTOR] jok pulsa 1 detik"));
     }
     jokOn = !starterOn && (int32_t)(jokPulseEnd - now) > 0;
   } else {
-    jauhBlink = false;
-    jauhOut  = vJauhSwitch || jauhPressed;
     jokPulseEnd = 0;
   }
+
+  // High switch terpisah dari pass beam: lampu jauh konstan saat Kota/Dekat
+  // nyala. Tidak pernah memicu jok/starter.
+  const bool jauhOut = (gKota || gDekat) && (vJauhSwitch || pHigh);
 
   setOut(pinKota, gKota);
   setOut(pinDekat, dekatOut);

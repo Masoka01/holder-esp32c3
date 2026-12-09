@@ -79,6 +79,14 @@ constexpr int      WIFI_EXTEND_MAX_MIN  = 60;
 #define SERIAL_BAUD 115200
 
 // ------------------------------------------------------------
+//  Jalur data saat boot.
+//  Tunggu host USB (monitor lokal) maksimal USB_WAIT_MS; kalau ada,
+//  pakai serial USB (cepat) tanpa WiFi. Kalau tidak, nyalakan WiFi.
+// ------------------------------------------------------------
+constexpr uint32_t USB_WAIT_MS   = 10000;
+constexpr uint32_t USB_STREAM_MS = 200;
+
+// ------------------------------------------------------------
 //  Batas dan nilai bawaan setelan.
 //  Semua angka dalam milidetik.
 // ------------------------------------------------------------

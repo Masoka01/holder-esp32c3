@@ -142,6 +142,16 @@ uint32_t      lastStateFingerprint = 0xFFFFFFFFUL;
 uint32_t wifiUntil = 0;    // millis() saat jendela WiFi berakhir
 bool     wifiOn    = true; // radio WiFi sedang menyala
 
+// ------------------------------------------------------------
+//  Pemilihan jalur data: USB (monitor lokal, cepat) atau WiFi.
+// ------------------------------------------------------------
+bool     usbDecided = false;             // true setelah jalur ditentukan
+bool     usbMode    = false;             // true = mode USB (tanpa WiFi)
+bool     usbHostWas = false;             // host USB terdeteksi sebelumnya
+bool     usbCdcWas  = false;             // port CDC dibuka host sebelumnya
+uint32_t lastUsbMs  = 0;                 // millis() baris S terakhir
+uint32_t lastUsbFp  = 0xFFFFFFFFUL;      // fingerprint baris S terakhir
+
 // ============================================================
 //  Prototipe
 // ============================================================
@@ -161,6 +171,9 @@ bool publishStateFrom(const StateSnapshot &s);
 void publishStateNow();
 bool publishConfig();
 void publishStateIfNeeded();
+void emitSerialState(const StateSnapshot &s);
+void usbProtoLoop(uint32_t now);
+void printBootBanner();
 
 void handleConfigSet(const uint8_t *payload, unsigned int length);
 void handleCmd(const uint8_t *payload, unsigned int length);
@@ -251,11 +264,13 @@ void updateGpio3() {
 
   if (g3RawLevel != g3Level && (now - g3RawSince) >= DEBOUNCE_MS) {
     g3Level = g3RawLevel;
-    Serial.printf("[BTN] gpio3 %s (%u mV)\n",
-                  g3Level == G3_PASS ? "PASS BEAM"
-                  : g3Level == G3_FAR ? "HIGH"
-                                      : "idle",
-                  (unsigned)g3Mv);
+    if (!usbMode) {
+      Serial.printf("[BTN] gpio3 %s (%u mV)\n",
+                    g3Level == G3_PASS ? "PASS BEAM"
+                    : g3Level == G3_FAR ? "HIGH"
+                                        : "idle",
+                    (unsigned)g3Mv);
+    }
   }
 
   if (g3Level == G3_IDLE) g3SawIdle = true;
@@ -302,7 +317,7 @@ void matikanStarter(const char *alasan) {
   starterOn = false;
   setOut(pinStarter, false);
   starterCooldown = millis() + S.starterCooldownMs;
-  Serial.printf("[MOTOR] starter OFF (%s)\n", alasan);
+  if (!usbMode) Serial.printf("[MOTOR] starter OFF (%s)\n", alasan);
 }
 
 // ============================================================
@@ -402,6 +417,56 @@ void publishStateIfNeeded() {
 
 // ============================================================
 //  Handler MQTT
+// ------------------------------------------------------------
+//  Mode USB: stream state ke monitor serial lokal (esp32-test).
+//  Format 14 field, sama seperti parser esp32-test (profil Vixion):
+//  S,<kota>,<pass>,<high>,<seinL>,<seinR>,<bel>,
+//    <oKota>,<oDekat>,<oJauh>,<oStarter>,<oJok>,<oSeinR>,<oBel>
+// ------------------------------------------------------------
+void emitSerialState(const StateSnapshot &s) {
+  char buf[96];
+  snprintf(buf, sizeof(buf), "S,%d,%d,%d,0,0,0,%d,%d,%d,%d,%d,0,0",
+           s.inFuel ? 1 : 0, s.inBeam ? 1 : 0, s.inFar ? 1 : 0,
+           s.outKota ? 1 : 0, s.outDekat ? 1 : 0, s.outJauh ? 1 : 0,
+           s.outStarter ? 1 : 0, s.outJok ? 1 : 0);
+  Serial.println(buf);
+}
+
+void usbProtoLoop(uint32_t now) {
+  const bool host = Serial.isPlugged() || Serial.isConnected();
+  const bool cdc  = Serial.isConnected();
+  // Handshake setiap kali port CDC baru dibuka host (app start / reconnect).
+  if (cdc && !usbCdcWas) {
+    Serial.println(F("H,v1,holder-vixion"));
+    lastUsbFp = 0xFFFFFFFFUL;  // paksa baris S berikutnya terkirim
+  }
+  usbHostWas = host;
+  usbCdcWas  = cdc;
+  if (!host) return;
+
+  StateSnapshot s;
+  buildStateSnapshot(s);
+  const uint32_t fp = stateFingerprint(s);
+  if (fp != lastUsbFp || (now - lastUsbMs) >= USB_STREAM_MS) {
+    lastUsbFp = fp;
+    lastUsbMs = now;
+    emitSerialState(s);
+  }
+}
+
+void printBootBanner() {
+  Serial.println(F("=============================="));
+  Serial.println(F("  HOLDER-VIXION MQTT - ESP32-C3"));
+  Serial.printf("  dev=%s broker=%s:%d tls=%s\n", DEVICE_ID, MQTT_HOST,
+                MQTT_PORT, MQTT_TLS_INSECURE ? "insecure" : "ca");
+  Serial.println(F("  Kota 0 | Dekat 1 | Jauh 3"));
+  Serial.println(F("  Relay 4/5/6/7/10 (Kota/Dekat/Jauh/Jok/Starter)"));
+  Serial.printf("  Relay mode: %s\n",
+                RELAY_ACTIVE_LOW ? "ACTIVE-LOW" : "ACTIVE-HIGH");
+  Serial.println(F("  WiFi window 10 menit (bisa diperpanjang 1..60)"));
+  Serial.println(F("=============================="));
+}
+
 // ============================================================
 void handleConfigSet(const uint8_t *payload, unsigned int length) {
   char rid[40];
@@ -546,20 +611,8 @@ void setup() {
   passHeldLast = false;
   jokPulseEnd = 0;
 
-  Serial.println(F("=============================="));
-  Serial.println(F("  HOLDER-VIXION MQTT - ESP32-C3"));
-  Serial.printf("  dev=%s broker=%s:%d tls=%s\n", DEVICE_ID, MQTT_HOST,
-                MQTT_PORT, MQTT_TLS_INSECURE ? "insecure" : "ca");
-  Serial.println(F("  Kota 0 | Dekat 1 | Jauh 3"));
-  Serial.println(F("  Relay 4/5/6/7/10 (Kota/Dekat/Jauh/Jok/Starter)"));
-  Serial.printf("  Relay mode: %s\n",
-                RELAY_ACTIVE_LOW ? "ACTIVE-LOW" : "ACTIVE-HIGH");
-  Serial.println(F("  WiFi window 10 menit (bisa diperpanjang 1..60)"));
-  Serial.println(F("=============================="));
-
-  netSetMessageHandler(onNetMessage);
-  netBegin();
-  wifiUntil = millis() + WIFI_WINDOW_MS;
+  // Jalur data (USB vs WiFi) ditentukan di loop() setelah menunggu host USB.
+  wifiUntil = 0;
 }
 
 // ============================================================
@@ -569,6 +622,34 @@ void loop() {
 
   const uint32_t now = millis();
 
+  // Tentukan jalur data sekali di awal:
+  //   - Host USB terdeteksi -> mode USB (stream cepat, tanpa WiFi).
+  //   - Lewat USB_WAIT_MS    -> mode WiFi/MQTT seperti biasa.
+  if (!usbDecided) {
+    if (Serial.isPlugged() || Serial.isConnected()) {
+      usbDecided = true;
+      usbMode    = true;
+      // usbProtoLoop akan mengirim handshake pada iterasi ini juga.
+    } else if ((int32_t)(now - USB_WAIT_MS) >= 0) {
+      usbDecided = true;
+      usbMode    = false;
+      printBootBanner();
+      netSetMessageHandler(onNetMessage);
+      netBegin();
+      wifiOn    = true;
+      wifiUntil = now + WIFI_WINDOW_MS;
+    }
+  }
+
+  // Masih menunggu host USB: motor tetap responsif, radio belum dinyalakan.
+  if (!usbDecided) return;
+
+  if (usbMode) {
+    usbProtoLoop(now);
+    return;
+  }
+
+  // ---- Mode WiFi/MQTT ----
   // Jendela WiFi habis: putuskan MQTT, matikan radio. Logika lokal tetap.
   if (wifiOn && (int32_t)(now - wifiUntil) >= 0) {
     netStop();
@@ -619,7 +700,7 @@ void handleLights() {
   if (!passPressed && passHeldLast) {
     matikanStarter("pass beam dilepas");
     starterThisPress = false;
-    Serial.println(F("[MOTOR] pass dilepas"));
+    if (!usbMode) Serial.println(F("[MOTOR] pass dilepas"));
   }
   passHeldLast = passPressed;
 
@@ -649,11 +730,11 @@ void handleLights() {
       starterOn        = true;
       jokPulseEnd      = 0;
       setOut(pinStarter, true);
-      Serial.println(F("[MOTOR] starter ON"));
+      if (!usbMode) Serial.println(F("[MOTOR] starter ON"));
     }
     if (passPressEdge && !starterThisPress && !starterOn) {
       jokPulseEnd = now + JOK_PULSE_MS;
-      Serial.println(F("[MOTOR] jok pulsa 500 ms"));
+      if (!usbMode) Serial.println(F("[MOTOR] jok pulsa 500 ms"));
     }
     jokOn = !starterOn && (int32_t)(jokPulseEnd - now) > 0;
   } else {

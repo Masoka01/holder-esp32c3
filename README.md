@@ -109,6 +109,22 @@ Dekat supaya tidak menyala bersamaan. Relay lampu jauh memakai kontak **NO**
 melaporkan switch, `out.*` melaporkan relay, `adc` melaporkan tegangan GPIO3
 untuk kalibrasi.
 
+## Jalur data: USB vs WiFi
+
+Saat boot, firmware menunggu **host USB** maksimal **10 detik** (`USB_WAIT_MS`):
+
+- **Host USB terdeteksi** → mode USB: board mengirim baris `H,v1,holder-vixion`
+  lalu `S,...` tiap 200 ms dan langsung saat state berubah (14 field, format
+  kompatibel dengan app `esp32-test`). WiFi **tidak** dinyalakan, jadi board
+  tidak muncul di dashboard web. Cocok untuk uji cepat di meja.
+- **Tidak ada host USB dalam 10 detik** → mode WiFi/MQTT seperti biasa
+  (jendela WiFi 10 menit).
+
+Untuk uji lokal: colok USB, jalankan `esp32-test` (`npm run dev`), buka app.
+Board tidak perlu di-reset bila app dibuka setelah board boot — handshake
+dikirim ulang setiap port CDC dibuka. Setelah host USB dilepas, board tetap di
+mode USB sampai di-reboot/siklus daya.
+
 ## Jendela WiFi
 
 Board menyalakan WiFi selama **10 menit** sejak boot. Setelah itu firmware

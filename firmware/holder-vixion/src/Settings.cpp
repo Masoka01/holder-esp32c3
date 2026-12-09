@@ -6,7 +6,7 @@ namespace {
 
 constexpr const char *NVS_NAMESPACE   = "motor";
 constexpr uint32_t     SETTINGS_MAGIC = 0x4D4F5452UL;  // "MOTR"
-constexpr uint16_t     SETTINGS_VERSION = 2;
+constexpr uint16_t     SETTINGS_VERSION = 3;
 
 uint16_t clampU16(uint16_t value, uint16_t lo, uint16_t hi) {
   if (value < lo) return lo;

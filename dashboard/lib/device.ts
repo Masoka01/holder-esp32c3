@@ -49,7 +49,7 @@ export const DEFAULT_CONFIG: DeviceConfig = {
   v: 1,
   holdStarterMs: 500,
   starterCooldownMs: 1500,
-  blinkMs: 120,
+  blinkMs: 250,
   highOverrideBeam: true,
   jokBlockDuringStarter: true,
 };

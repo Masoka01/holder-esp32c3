@@ -85,6 +85,7 @@ constexpr int      WIFI_EXTEND_MAX_MIN  = 60;
 // ------------------------------------------------------------
 constexpr uint32_t USB_WAIT_MS   = 10000;
 constexpr uint32_t USB_STREAM_MS = 200;
+constexpr uint32_t USB_HANDSHAKE_MS = 2000;
 
 // ------------------------------------------------------------
 //  Batas dan nilai bawaan setelan.

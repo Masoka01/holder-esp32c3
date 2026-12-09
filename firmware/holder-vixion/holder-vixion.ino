@@ -148,7 +148,7 @@ bool     wifiOn    = true; // radio WiFi sedang menyala
 bool     usbDecided = false;             // true setelah jalur ditentukan
 bool     usbMode    = false;             // true = mode USB (tanpa WiFi)
 bool     usbHostWas = false;             // host USB terdeteksi sebelumnya
-bool     usbCdcWas  = false;             // port CDC dibuka host sebelumnya
+uint32_t lastHandshakeMs = 0;            // millis() handshake H terakhir
 uint32_t lastUsbMs  = 0;                 // millis() baris S terakhir
 uint32_t lastUsbFp  = 0xFFFFFFFFUL;      // fingerprint baris S terakhir
 
@@ -434,15 +434,17 @@ void emitSerialState(const StateSnapshot &s) {
 
 void usbProtoLoop(uint32_t now) {
   const bool host = Serial.isPlugged() || Serial.isConnected();
-  const bool cdc  = Serial.isConnected();
-  // Handshake setiap kali port CDC baru dibuka host (app start / reconnect).
-  if (cdc && !usbCdcWas) {
+  if (!host) {
+    usbHostWas = false;
+    return;
+  }
+  // Handshake periodik: app yang (re)connect kapan pun selalu dapat nama firmware.
+  if (!usbHostWas || (now - lastHandshakeMs) >= USB_HANDSHAKE_MS) {
     Serial.println(F("H,v1,holder-vixion"));
+    lastHandshakeMs = now;
     lastUsbFp = 0xFFFFFFFFUL;  // paksa baris S berikutnya terkirim
   }
-  usbHostWas = host;
-  usbCdcWas  = cdc;
-  if (!host) return;
+  usbHostWas = true;
 
   StateSnapshot s;
   buildStateSnapshot(s);
